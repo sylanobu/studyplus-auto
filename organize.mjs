@@ -15,8 +15,12 @@
 //              original教材は { material_code, material_title, unit, status,
 //                     category_name, runtimeType: "original" }
 //              unit / status は本棚取得時の現在値をそのまま送る（変えない）。
+//   カテゴリ作成: POST /2/user_categories
+//              body {category_color, category_name}
+//              （SaveCategoryFromBookshelfRequest、バンドル再確認 2026-12-18）
+//   カテゴリ改名: PUT /2/user_categories/{user_category_id} 同body
+//   カテゴリ削除: DELETE /2/user_categories/{user_category_id}
 //   参考（未使用）:
-//     GET/POST /2/user_categories、PUT /2/user_categories/{id}、DELETE 同
 //     PUT /2/bookshelf_sequences {sequence, update_id, moved_material}
 //     PUT /2/bookshelf_sequences/category {category_ids}
 //
@@ -33,10 +37,20 @@
 //   node organize.mjs --apply --limit 1 --only "LEAP"   # 1件だけテスト移動
 //   node organize.mjs --apply --limit 95 --interval 2000
 //
+// フォルダー構成（2026-12-18 本人指示で変更）:
+//   受験 / 学校教材 / 模試 / スタサプ / 読書・その他 / 資格試験
+//   旧「一橋・今やってる」「一橋・これから」は「受験」に統合
+//   （学校由来でも受験向け教材は「受験」。例: LEAP）。
+//   旧「学校」は「学校教材」に改名。英検等の資格試験は「資格試験」。
+//   構成変更は dry-run では計画表示のみ、apply 時に
+//   改名（PUT）→作成（POST）→教材移動→空の旧カテゴリ削除（DELETE）
+//   の順で実行する。改名で済む分は教材を動かさない。
+//
 // 安全策:
 //   - 既定はdry-run。--apply を付けた時だけ書き込む。
 //   - 既に6フォルダーのどれかに入っている教材は動かさない
-//     （明示の例外: Heartening English Communication は 模試→学校）。
+//     （例外: Heartening は 模試→学校教材。旧フォルダー内の教材は
+//       統合・改名のため移動対象になる）。
 //   - 判定できない教材・動かさない指定の教材は報告のみ。
 //   - リクエスト間隔と件数上限あり。エラー（429含む）で即停止。
 import { readFile } from 'node:fs/promises';
@@ -59,7 +73,22 @@ async function loadConsumer() {
   return { key, secret };
 }
 
-const FOLDERS = ['一橋・今やってる', '一橋・これから', '学校', '模試', 'スタサプ', '読書・その他'];
+const FOLDERS = ['受験', '学校教材', '模試', 'スタサプ', '読書・その他', '資格試験'];
+
+// 旧フォルダー -> 新フォルダー（統合・改名の対象）
+const LEGACY_FOLDERS = {
+  '一橋・今やってる': '受験',
+  '一橋・これから': '受験',
+  '学校': '学校教材',
+};
+// 改名（PUT）で移せる組み合わせ: 旧名 -> 新名。
+// 「一橋・これから」は統合先「受験」が改名で出来た後、教材移動+削除。
+const RENAMES = [
+  ['一橋・今やってる', '受験'],
+  ['学校', '学校教材'],
+];
+// 無ければ作成（POST）するフォルダー
+const CREATE_FOLDERS = ['受験', '学校教材', '資格試験'];
 
 // 動かさない教材（判定より優先）
 const SKIP_PATTERNS = [
@@ -71,20 +100,19 @@ const SKIP_PATTERNS = [
   /^TED$/i,
   /mikan/i,
   /DMM英会話/,
-  /英検/, // 資格試験（過去問含む）は動かさない
   /チャート式基礎/, // 青チャートかどうか不明なため
 ];
 
 // 既にフォルダー内でも動かす例外: [タイトルパターン, 移動先]
 const OVERRIDES = [
-  [/Heartening English Communication/i, '学校'],
+  [/Heartening English Communication/i, '学校教材'],
 ];
 
 // 振り分け基準（上から順に判定）
 const RULES = [
   ['スタサプ', [/スタディサプリ/]],
   ['模試', [/進研模試/, /東進模試/, /共通テスト.*模試/, /模試/]],
-  ['一橋・今やってる', [
+  ['受験', [
     /LEAP/i,
     /ポラリス\s*1|ポラリス1/,
     /アクセス基本/,
@@ -103,8 +131,6 @@ const RULES = [
     /ゼロから覚醒はじめよう現代文/,
     /上級現代文/,
     /八澤のたった6時間で古典文法/,
-  ]],
-  ['一橋・これから', [
     /ポラリス\s*2|ポラリス2/,
     /英作ハイ和文/,
     /現代文読解力の開発講座/,
@@ -116,21 +142,8 @@ const RULES = [
     /日本史標準問題精講|日本史標問/,
     /ゼロから始める情報/,
     /プログラミング集中攻略/,
-    // 計画外だが受験用の基礎教材（2026-12-18 判定なし44件の振り分け）
-    /現代文読解の基礎講義/,
-    /八澤のたった3時間で古文読解/,
-    /大学入試全レベル問題集古文/,
-    /品詞分解と逐語訳/,
-    /古文単語330/,
-    /現代文100字要約/,
-    /入門問題精講/,
-    /入試頻出漢字/,
-    /体系古典文法/,
-    /古典文法必修ノート/,
-    /論理エンジン/,
-    /高校対応数学/,
   ]],
-  ['学校', [
+  ['学校教材', [
     /EARTHRISE/i,
     /Follow Up/i,
     /Focus on Listening/i,
@@ -168,19 +181,70 @@ const RULES = [
 // 表記ゆれ正規化: 全角英数字→半角など（NFKC）。判定は正規化後タイトルで行う。
 const normalize = (t) => (t ?? '').normalize('NFKC');
 
+// 振り分け先が曖昧な教材（2026-12-18 本人指示「勝手に判断せんといてね」）。
+// 勝手に決めず、候補と理由を一覧にして本人判断待ちにする。
+// [パターン, 候補, 理由]
+const AMBIGUOUS = [
+  [/現代文読解の基礎講義/, '受験 / 学校教材', '受験用基礎教材だが現在の学習計画に明記なし（霜栄系か未確認）'],
+  [/八澤のたった3時間で古文読解/, '受験 / 学校教材', '古文読解の基礎教材だが計画に明記なし'],
+  [/大学入試全レベル問題集古文/, '受験 / 学校教材', '受験用問題集だが計画に明記なし'],
+  [/品詞分解と逐語訳/, '受験 / 学校教材', '古文基礎教材だが計画に明記なし'],
+  [/古文単語330/, '受験 / 学校教材', 'Anki化済み古文単語。受験向けだが計画教材か不明'],
+  [/現代文100字要約/, '受験 / 学校教材', '要約ドリル。計画に明記なし'],
+  [/入門問題精講/, '受験 / 学校教材', '数学II・B入門。青チャートと役割が重なるか不明'],
+  [/入試頻出漢字/, '受験 / 学校教材', '漢字・語彙教材。計画に明記なし'],
+  [/体系古典文法/, '受験 / 学校教材', '古典文法教材。計画に明記なし'],
+  [/古典文法必修ノート/, '受験 / 学校教材', '古典文法教材。計画に明記なし'],
+  [/論理エンジン/, '受験 / 学校教材', '現代文教材。計画に明記なし'],
+  [/高校対応数学/, '受験 / 学校教材', '数学IA上級。計画に明記なし'],
+];
+
 function classify(rawTitle, currentCategory = '') {
   const title = normalize(rawTitle);
-  // テスト直しカテゴリは全件 学校
-  if (currentCategory === 'テスト直し') return { action: 'move', folder: '学校' };
+  // テスト直しカテゴリは全件 学校教材
+  if (currentCategory === 'テスト直し') return { action: 'move', folder: '学校教材' };
+  // 資格試験（英検等）は「過去問」skip より優先して 資格試験 へ
+  if (/英検/.test(title)) return { action: 'move', folder: '資格試験' };
   for (const p of SKIP_PATTERNS) if (p.test(title)) return { action: 'skip', reason: '動かさない指定' };
+  for (const [p, candidates, reason] of AMBIGUOUS) {
+    if (p.test(title)) return { action: 'ambiguous', candidates, reason };
+  }
   for (const [folder, patterns] of RULES) {
     for (const p of patterns) if (p.test(title)) return { action: 'move', folder };
   }
   return { action: 'unknown', reason: '判定基準なし' };
 }
 
-function planMoves(entries) {
-  const moves = [], already = [], skipped = [], unknown = [];
+// categories: [{user_category_id, category_name, category_color}]
+// 構成変更計画: 改名できる旧フォルダーは改名し、その中の教材は動かさない。
+// 改名できない（統合先が既にある等）旧フォルダーの教材は移動する。
+function planStructure(categories) {
+  const byName = new Map(categories.map((c) => [c.category_name, c]));
+  const renames = [], creates = [], renamedFrom = new Set();
+  const willExist = new Set(byName.keys());
+  for (const [from, to] of RENAMES) {
+    if (byName.has(from) && !willExist.has(to)) {
+      renames.push({ from, to, id: byName.get(from).user_category_id, color: byName.get(from).category_color });
+      renamedFrom.add(from);
+      willExist.add(to);
+    }
+  }
+  const fallbackColor = categories.find((c) => c.category_color)?.category_color ?? '';
+  for (const name of CREATE_FOLDERS) {
+    if (!willExist.has(name)) {
+      creates.push({ name, color: fallbackColor });
+      willExist.add(name);
+    }
+  }
+  // 実行後に空になる旧カテゴリ（削除候補。実削除は再取得で空確認後）
+  const deleteCandidates = Object.keys(LEGACY_FOLDERS)
+    .filter((name) => byName.has(name) && !renamedFrom.has(name))
+    .map((name) => ({ name, id: byName.get(name).user_category_id }));
+  return { renames, creates, deleteCandidates, renamedFrom };
+}
+
+function planMoves(entries, renamedFrom = new Set()) {
+  const moves = [], already = [], skipped = [], unknown = [], ambiguous = [];
   for (const e of entries) {
     const title = e.material_title ?? '';
     const current = e.category_name ?? '';
@@ -189,13 +253,26 @@ function planMoves(entries) {
       moves.push({ entry: e, from: current || '(なし)', to: override[1] });
       continue;
     }
+    // 旧フォルダー内: 改名で移る分は不動、それ以外は統合先へ移動。
+    // ただし曖昧教材は統合でも勝手に決めず本人判断待ち（旧フォルダーに残る）。
+    if (current in LEGACY_FOLDERS) {
+      const amb = AMBIGUOUS.find(([pat]) => pat.test(normalize(title)));
+      if (amb && !renamedFrom.has(current)) {
+        ambiguous.push({ entry: e, candidates: amb[1], reason: amb[2] });
+        continue;
+      }
+      if (renamedFrom.has(current)) already.push(e);
+      else moves.push({ entry: e, from: current, to: LEGACY_FOLDERS[current] });
+      continue;
+    }
     if (FOLDERS.includes(current)) { already.push(e); continue; }
     const c = classify(title, current);
     if (c.action === 'move') moves.push({ entry: e, from: current || '(なし)', to: c.folder });
     else if (c.action === 'skip') skipped.push(e);
+    else if (c.action === 'ambiguous') ambiguous.push({ entry: e, candidates: c.candidates, reason: c.reason });
     else unknown.push(e);
   }
-  return { moves, already, skipped, unknown };
+  return { moves, already, skipped, unknown, ambiguous };
 }
 
 function flattenBookshelf(json) {
@@ -316,11 +393,21 @@ async function main() {
     json = await apiJson('GET', `bookshelf_entries?${query}`, { token });
   }
 
-  const categories = (json?.categories ?? []).map((c) => c.category_name);
+  const categoryObjs = json?.categories ?? [];
+  const categories = categoryObjs.map((c) => c.category_name);
   const entries = flattenBookshelf(json);
   console.log(`本棚 ${entries.length} 件 / カテゴリ: ${categories.join('、') || '(取得できず)'}`);
 
-  const { moves, already, skipped, unknown } = planMoves(entries);
+  const structure = planStructure(categoryObjs);
+  console.log('\nフォルダー構成変更の計画:');
+  for (const r of structure.renames) console.log(`  改名: ${r.from} -> ${r.to}（中の教材はそのまま）`);
+  for (const c of structure.creates) console.log(`  作成: ${c.name}`);
+  for (const d of structure.deleteCandidates) console.log(`  削除候補（空確認後）: ${d.name}`);
+  if (structure.renames.length + structure.creates.length + structure.deleteCandidates.length === 0) {
+    console.log('  なし（既に新構成）');
+  }
+
+  const { moves, already, skipped, unknown, ambiguous } = planMoves(entries, structure.renamedFrom);
   const targetMoves = only ? moves.filter((m) => (m.entry.material_title ?? '').includes(only)) : moves;
 
   console.log(`\n移動計画 ${targetMoves.length} 件（全体では ${moves.length} 件）:`);
@@ -330,7 +417,7 @@ async function main() {
     console.log(`  ${m.entry.material_title} : ${m.from} -> ${m.to}`);
   }
   console.log('移動先別:', Object.entries(byFolder).map(([k, v]) => `${k} ${v}`).join(' / ') || 'なし');
-  console.log(`既にフォルダー内 ${already.length} 件 / 動かさない ${skipped.length} 件 / 判定なし ${unknown.length} 件`);
+  console.log(`既にフォルダー内 ${already.length} 件 / 動かさない ${skipped.length} 件 / 本人判断待ち ${ambiguous.length} 件 / 判定なし ${unknown.length} 件`);
   const folderCounts = {};
   for (const e of entries) folderCounts[e.category_name || '(なし)'] = (folderCounts[e.category_name || '(なし)'] ?? 0) + 1;
   console.log('現在のフォルダー別件数:', Object.entries(folderCounts).map(([k, v]) => `${k} ${v}`).join(' / '));
@@ -341,6 +428,12 @@ async function main() {
   if (report) {
     console.log('\n全教材一覧（教材名\tmaterial_code\tカテゴリ）:');
     for (const e of entries) console.log(`  ${e.material_title}\t${e.material_code}\t${e.category_name || ''}`);
+  }
+  if (ambiguous.length > 0) {
+    console.log('本人判断待ち（曖昧なため動かさない）:');
+    for (const a of ambiguous) {
+      console.log(`  ${a.entry.material_title}（現在: ${a.entry.category_name || 'なし'}）候補: ${a.candidates} / 理由: ${a.reason}`);
+    }
   }
   if (unknown.length > 0) {
     console.log('判定なし（動かさない）:');
@@ -354,6 +447,32 @@ async function main() {
   if (fixturePath) {
     console.error('--fixture と --apply は併用できません。');
     process.exit(2);
+  }
+
+  // 構成変更を先に実行: 改名（PUT）-> 作成（POST）
+  for (const r of structure.renames) {
+    try {
+      await apiJson('PUT', `user_categories/${r.id}`, {
+        token, body: { category_color: r.color ?? '', category_name: r.to },
+      });
+      console.log(`改名完了: ${r.from} -> ${r.to}`);
+    } catch (err) {
+      console.error(`停止: カテゴリ改名 ${r.from} -> ${r.to} でエラー。${err.message}`);
+      process.exit(1);
+    }
+    await sleep(intervalMs);
+  }
+  for (const c of structure.creates) {
+    try {
+      await apiJson('POST', 'user_categories', {
+        token, body: { category_color: c.color ?? '', category_name: c.name },
+      });
+      console.log(`作成完了: ${c.name}`);
+    } catch (err) {
+      console.error(`停止: カテゴリ作成 ${c.name} でエラー。${err.message}`);
+      process.exit(1);
+    }
+    await sleep(intervalMs);
   }
 
   const batch = targetMoves.slice(0, limit);
@@ -380,13 +499,30 @@ async function main() {
     include_categories: 'true',
     include_drill: 'true',
   });
-  const after = flattenBookshelf(await apiJson('GET', `bookshelf_entries?${query}`, { token }));
+  const afterJson = await apiJson('GET', `bookshelf_entries?${query}`, { token });
+  const after = flattenBookshelf(afterJson);
   const afterByCode = new Map(after.map((e) => [e.material_code, e.category_name ?? '']));
   const confirmed = batch.filter((m) => afterByCode.get(m.entry.material_code) === m.to).length;
   console.log(`完了 ${done} 件、再取得で反映確認 ${confirmed} 件。残り計画 ${targetMoves.length - done} 件。`);
   const afterCounts = {};
   for (const e of after) afterCounts[e.category_name || '(なし)'] = (afterCounts[e.category_name || '(なし)'] ?? 0) + 1;
   console.log('実行後のフォルダー別件数:', Object.entries(afterCounts).map(([k, v]) => `${k} ${v}`).join(' / '));
+
+  // 空になった旧カテゴリだけ削除（中身が残っていれば残して報告）
+  for (const d of structure.deleteCandidates) {
+    const remaining = after.filter((e) => (e.category_name ?? '') === d.name).length;
+    if (remaining > 0) {
+      console.log(`旧カテゴリ ${d.name} は ${remaining} 件残っているため削除しません。`);
+      continue;
+    }
+    try {
+      await apiJson('DELETE', `user_categories/${d.id}`, { token });
+      console.log(`旧カテゴリ削除完了: ${d.name}`);
+    } catch (err) {
+      console.error(`警告: 旧カテゴリ ${d.name} の削除に失敗（空のまま残ります）。${err.message}`);
+    }
+    await sleep(intervalMs);
+  }
   if (report) {
     console.log('\n全教材一覧（教材名\tmaterial_code\tカテゴリ）:');
     for (const e of after) console.log(`  ${e.material_title}\t${e.material_code}\t${e.category_name || ''}`);
