@@ -20,6 +20,21 @@
 //              （SaveCategoryFromBookshelfRequest、バンドル再確認 2026-12-18）
 //   カテゴリ改名: PUT /2/user_categories/{user_category_id} 同body
 //   カテゴリ削除: DELETE /2/user_categories/{user_category_id}
+//   教材検索  : GET  /2/learning_materials?keyword=...&index=general_books
+//                    &page=1&per_page=20&order=popularity
+//              -> {total_item,total_page,page,learning_materials:[
+//                   {material_code,material_title,material_type,studying,...}]}
+//              アプリ教材は index=itunes_app（バンドル確認 2026-12-19）。
+//   既存教材追加: 検索で一意に一致した material_code を
+//              POST /2/bookshelf_entries/shelf
+//              {material_code, unit:"", status:"open",
+//               category_name:"受験", runtimeType:"common"}
+//              status は open=standby / in_progress=studying / closed=complete。
+//   オリジナル教材: POST /2/learning_materials
+//              {material_title, without_shelving:true}
+//              -> {material_code, material_title, studying, ...}
+//              続けて shelf に runtimeType:"original" + material_title で追加。
+//              検索で候補が1件も無い時だけ使う（曖昧な候補がある時は追加しない）。
 //   参考（未使用）:
 //     PUT /2/bookshelf_sequences {sequence, update_id, moved_material}
 //     PUT /2/bookshelf_sequences/category {category_ids}
@@ -36,6 +51,11 @@
 //   node organize.mjs --apply             # 実行（既定: 最大20件、間隔1.5秒）
 //   node organize.mjs --apply --limit 1 --only "LEAP"   # 1件だけテスト移動
 //   node organize.mjs --apply --limit 95 --interval 2000
+//   教材追加（ルート教材で本棚に無い30件 -> 受験）も同じ dry-run/apply で回る:
+//     dry-run: 検索だけ行い追加計画を表示（書き込みなし）
+//     apply  : 移動の後に追加を実行（--limit は移動+追加の合計上限）
+//     注意: test1（--limit 1）でも構成変更（改名・作成）は全部実行されるため
+//           追加のテストには使わない。dry-run で計画を確認してから apply する。
 //
 // フォルダー構成（2026-12-18 本人指示で変更）:
 //   受験 / 学校教材 / 模試 / スタサプ / 読書・その他 / 資格試験
@@ -877,6 +897,119 @@ function routeCheck(entries) {
   for (const r of activity) console.log(`  [${r.subject}] ${r.name}`);
 }
 
+
+// ---- ルート教材の追加（2026-12-19 本人「追加しよう」） ----
+// 照合で「ない」だった30件。既に本棚にあるものは追加しない。
+// required: 検索候補が全て含むべき判別トークン（正規化後）。
+// forbidden: 含んでいたら別教材として除外するトークン（巻・編の取り違え防止）。
+// 候補が一意に決まる時だけ既存教材として追加し、複数残れば曖昧として追加しない。
+// 候補が0件の時だけオリジナル教材として作成する。
+const ADD_ROUTE_MATERIALS = [
+  // 英語
+  { subject:'英語', name:'関正生の英文解釈ポラリス1 標準編', keyword:'関正生の英文解釈ポラリス1', required:['解釈ポラリス1'], forbidden:['ポラリス2','応用'] },
+  { subject:'英語', name:'共通テスト 英語[リスニング]の点数が面白いほど取れる本', keyword:'共通テスト 英語 リスニング 面白いほど', required:['リスニング','面白いほど'], forbidden:['リーディング'] },
+  { subject:'英語', name:'基礎英作文問題精講', keyword:'基礎英作文問題精講', required:['基礎英作文問題精講'], forbidden:[] },
+  { subject:'英語', name:'飛翔のための英文読解講義(応用)', keyword:'飛翔のための英文読解', required:['飛翔','英文読解'], forbidden:[] },
+  { subject:'英語', name:'関正生の英文法ポラリス2 応用編', keyword:'関正生の英文法ポラリス2', required:['文法ポラリス2'], forbidden:['ポラリス1','ポラリス3'] },
+  { subject:'英語', name:'まる暗記ゼロのイディオムマスター', keyword:'まる暗記ゼロのイディオムマスター', required:['イディオムマスター'], forbidden:[] },
+  { subject:'英語', name:'アプリ『リスパス』', keyword:'リスパス', index:'itunes_app', required:['リスパス'], forbidden:[] },
+  { subject:'英語', name:'大学入試英作文ハイパートレーニング 和文英訳編', keyword:'英作文ハイパートレーニング 和文英訳', required:['ハイパートレーニング','和文英訳'], forbidden:['自由英作文'] },
+  { subject:'英語', name:'英文法ファイナル演習ポラリス1 標準編（黒ポラリス）', keyword:'英文法ファイナル演習ポラリス1', required:['ファイナル演習ポラリス1'], forbidden:['ポラリス2','ポラリス3'] },
+  { subject:'英語', name:'基礎英文法問題精講', keyword:'基礎英文法問題精講', required:['基礎英文法問題精講'], forbidden:[] },
+  { subject:'英語', name:'共通テスト対策【実践】英語長文', keyword:'共通テスト対策 実践 英語長文', required:['共通テスト対策','英語長文'], forbidden:['リスニング'] },
+  { subject:'英語', name:'英単語ターゲット1900', keyword:'英単語ターゲット1900', required:['ターゲット1900'], forbidden:['ターゲット1400','ターゲット1200'] },
+  // 数学
+  { subject:'数学', name:'合格る計算 数学I・A・II・B', keyword:'合格る計算 数学', required:['合格る計算'], forbidden:['数学iii','数学3'] },
+  { subject:'数学', name:'合格る計算 数学III', keyword:'合格る計算 数学III', required:['合格る計算','iii'], forbidden:[] },
+  { subject:'数学', name:'大学入試数学の基本事項完全習得編', keyword:'大学入試数学の基本事項完全習得編', required:['基本事項完全習得'], forbidden:[] },
+  { subject:'数学', name:'文系の数学 重要事項完全習得編', keyword:'文系の数学 重要事項完全習得編', required:['文系の数学','重要事項完全習得'], forbidden:['理系'] },
+  { subject:'数学', name:'理系数学の良問プラチカ 数学III', keyword:'理系数学の良問プラチカ 数学III', required:['プラチカ','iii'], forbidden:[] },
+  // 国語
+  { subject:'国語', name:'共通テスト 国語[現代文]の点数が面白いほど取れる本', keyword:'共通テスト 国語 現代文 面白いほど', required:['現代文','面白いほど'], forbidden:['古文'] },
+  { subject:'国語', name:'共通テスト 古文・漢文の点数が面白いほど取れる本', keyword:'共通テスト 古文 漢文 面白いほど', required:['古文','漢文','面白いほど'], forbidden:[] },
+  { subject:'国語', name:'古文上達 読解と演習56', keyword:'古文上達 読解と演習56', required:['古文上達','56'], forbidden:[] },
+  { subject:'国語', name:'漢文早覚え速答法 共通テスト対応版', keyword:'漢文早覚え速答法', required:['漢文早覚え速答法'], forbidden:[] },
+  // 日本史
+  { subject:'日本史', name:'共通テスト対策【実践】歴史総合、日本史探究', keyword:'共通テスト対策 実践 日本史探究', required:['共通テスト対策','日本史'], forbidden:['世界史','地理'] },
+  { subject:'日本史', name:'時代と流れで覚える！日本史B用語', keyword:'時代と流れで覚える 日本史B用語', required:['時代と流れ','日本史'], forbidden:['世界史'] },
+  { subject:'日本史', name:'日本史B標準問題精講', keyword:'日本史B標準問題精講', required:['日本史','標準問題精講'], forbidden:['世界史'] },
+  // その他
+  { subject:'世界史', name:'世界史B標準問題精講', keyword:'世界史B標準問題精講', required:['世界史','標準問題精講'], forbidden:['日本史'] },
+  { subject:'世界史', name:'時代と流れで覚える！世界史B用語', keyword:'時代と流れで覚える 世界史B用語', required:['時代と流れ','世界史'], forbidden:['日本史'] },
+  { subject:'倫理政経', name:'倫理、政治・経済標準問題精講', keyword:'倫理 政治 経済 標準問題精講', required:['標準問題精講'], forbidden:['日本史','世界史','地理','数学','現代文','古文','情報'] },
+  { subject:'倫理政経', name:'共通テスト対策【実践】倫理、政治・経済', keyword:'共通テスト対策 実践 倫理 政治 経済', required:['共通テスト対策'], forbidden:['日本史','世界史','地理','英語','情報','現代文'] },
+  { subject:'情報', name:'共通テスト対策【実践】情報I', keyword:'共通テスト対策 実践 情報', required:['共通テスト対策','情報'], forbidden:['日本史','英語','倫理'] },
+  { subject:'情報', name:'情報I 標準問題精講', keyword:'情報 標準問題精講', required:['情報','標準問題精講'], forbidden:[] },
+];
+
+function alreadyOnShelf(item, entries) {
+  const shelfNorms = entries.map((e) => normTitle(e.material_title));
+  const nameNorm = normTitle(item.name);
+  if (shelfNorms.some((n) => n === nameNorm)) return true;
+  // 判別トークンを全て含み、除外トークンを含まない本棚教材があれば既存とみなす
+  return shelfNorms.some((n) =>
+    item.required.every((k) => n.includes(normTitle(k))) &&
+    !item.forbidden.some((k) => n.includes(normTitle(k))));
+}
+
+function judgeCandidates(item, candidates, shelfCodes) {
+  const pass = [], plausible = [];
+  for (const c of candidates) {
+    const n = normTitle(c.material_title);
+    if (item.forbidden.some((k) => n.includes(normTitle(k)))) continue;
+    const hit = item.required.filter((k) => n.includes(normTitle(k))).length;
+    if (hit === item.required.length) pass.push(c);
+    else if (hit > 0) plausible.push(c);
+  }
+  const fresh = pass.filter((c) => !shelfCodes.has(c.material_code));
+  if (pass.length > 0 && fresh.length === 0) return { kind: 'already', candidates: pass };
+  if (fresh.length === 1) return { kind: 'common', candidate: fresh[0] };
+  if (fresh.length > 1) {
+    // 正規化タイトルが完全一致するものが1件だけならそれを採る
+    const exact = fresh.filter((c) => normTitle(c.material_title) === normTitle(item.name));
+    if (exact.length === 1) return { kind: 'common', candidate: exact[0] };
+    return { kind: 'ambiguous', candidates: fresh };
+  }
+  if (plausible.length > 0) return { kind: 'ambiguous', candidates: plausible };
+  return { kind: 'original', candidates: [] };
+}
+
+async function planAdditions(entries, { token, fixture }) {
+  const shelfCodes = new Set(entries.map((e) => e.material_code));
+  const plan = [];
+  for (const item of ADD_ROUTE_MATERIALS) {
+    if (only && !item.name.includes(only)) continue;
+    if (alreadyOnShelf(item, entries)) { plan.push({ item, kind: 'already' }); continue; }
+    let candidates;
+    if (fixture) {
+      candidates = fixture.search_results?.[item.name] ?? [];
+    } else {
+      const query = new URLSearchParams({
+        keyword: item.keyword,
+        index: item.index ?? 'general_books',
+        page: '1', per_page: '20', order: 'popularity',
+      });
+      const res = await apiJson('GET', `learning_materials?${query}`, { token });
+      candidates = res?.learning_materials ?? [];
+      await sleep(intervalMs);
+    }
+    plan.push({ item, ...judgeCandidates(item, candidates, shelfCodes) });
+  }
+  return plan;
+}
+
+function printAdditionPlan(plan) {
+  const count = (k) => plan.filter((x) => x.kind === k).length;
+  console.log(`\n教材追加計画（-> 受験）: 既存教材として追加 ${count('common')} 件 / ` +
+    `オリジナル作成 ${count('original')} 件 / 曖昧で追加しない ${count('ambiguous')} 件 / 既に本棚 ${count('already')} 件`);
+  for (const x of plan) {
+    if (x.kind === 'common') console.log(`  [追加:既存] [${x.item.subject}] ${x.item.name} <= ${x.candidate.material_title}`);
+    else if (x.kind === 'original') console.log(`  [追加:オリジナル] [${x.item.subject}] ${x.item.name}（検索候補なし）`);
+    else if (x.kind === 'ambiguous') console.log(`  [追加しない:曖昧] [${x.item.subject}] ${x.item.name} 候補: ${x.candidates.map((c) => c.material_title).join(' / ')}`);
+    else console.log(`  [既に本棚] [${x.item.subject}] ${x.item.name}`);
+  }
+}
+
 const FOLDERS = ['受験', '学校教材', '模試', 'スタサプ', '読書・その他', '資格試験'];
 
 // 旧フォルダー -> 新フォルダー（統合・改名の対象）
@@ -1225,7 +1358,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
   // 実行コード特定用バナー（ログで版を確認できるように）
-  console.log(`organize.mjs version: restructure-20261218d+routecheck / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
+  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
   let json, token = null, username = null;
   if (fixturePath) {
     json = JSON.parse(await readFile(fixturePath, 'utf8'));
@@ -1291,8 +1424,12 @@ async function main() {
     for (const e of unknown) console.log(`  ${e.material_title}（現在: ${e.category_name || 'なし'}）`);
   }
 
+  const additionPlan = await planAdditions(entries, { token, fixture: fixturePath ? json : null });
+  printAdditionPlan(additionPlan);
+
   if (!apply) {
     console.log('\nDRY RUN — 送信していません。実行は --apply（--limit / --interval / --only で調整）。');
+    console.log('注意: test1（--limit 1）でも構成変更は全部実行されるため、追加のテストには使わない。');
     return;
   }
   if (fixturePath) {
@@ -1327,6 +1464,9 @@ async function main() {
   }
 
   const batch = targetMoves.slice(0, limit);
+  const addBatch = additionPlan
+    .filter((x) => x.kind === 'common' || x.kind === 'original')
+    .slice(0, Math.max(0, limit - batch.length));
   console.log(`\n実行: ${batch.length} 件（上限 ${limit}、間隔 ${intervalMs}ms）`);
   let done = 0;
   for (const m of batch) {
@@ -1343,6 +1483,42 @@ async function main() {
     if (done < batch.length) await sleep(intervalMs);
   }
 
+  // 教材追加（移動の後、--limit の残り枠で）
+  let added = 0;
+  for (const x of addBatch) {
+    try {
+      let code, title, runtimeType;
+      if (x.kind === 'common') {
+        code = x.candidate.material_code;
+        title = x.candidate.material_title;
+        runtimeType = 'common';
+      } else {
+        const created = await apiJson('POST', 'learning_materials', {
+          token, body: { material_title: x.item.name, without_shelving: true },
+        });
+        code = created?.material_code;
+        title = created?.material_title ?? x.item.name;
+        runtimeType = 'original';
+        if (!code) throw new Error('オリジナル教材作成の応答に material_code がありません');
+        await sleep(intervalMs);
+      }
+      const body = {
+        material_code: code, unit: '', status: 'open',
+        category_name: '受験', runtimeType,
+      };
+      if (runtimeType === 'original') body.material_title = title;
+      await apiJson('POST', 'bookshelf_entries/shelf', { token, body });
+    } catch (err) {
+      console.error(`停止: ${x.item.name} の追加でエラー。${err.message}`);
+      console.error(`追加完了 ${added} 件 / 残り追加計画 ${addBatch.length - added} 件。再実行時は既に本棚にある分は自動で飛ばします。`);
+      process.exit(1);
+    }
+    added += 1;
+    console.log(`  [追加 ${added}/${addBatch.length}] [${x.item.subject}] ${x.item.name} -> 受験（${x.kind === 'common' ? '既存教材' : 'オリジナル'}）`);
+    if (added < addBatch.length) await sleep(intervalMs);
+  }
+  if (addBatch.length > 0) console.log(`教材追加完了 ${added} 件。`);
+
   // 終了後に1回だけ取り直して反映を確認
   await sleep(intervalMs);
   const query = new URLSearchParams({
@@ -1355,6 +1531,12 @@ async function main() {
   const afterByCode = new Map(after.map((e) => [e.material_code, e.category_name ?? '']));
   const confirmed = batch.filter((m) => afterByCode.get(m.entry.material_code) === m.to).length;
   console.log(`完了 ${done} 件、再取得で反映確認 ${confirmed} 件。残り計画 ${targetMoves.length - done} 件。`);
+  if (addBatch.length > 0) {
+    const afterTitles = after.map((e) => normTitle(e.material_title));
+    const addConfirmed = addBatch.filter((x) =>
+      afterTitles.some((n) => x.item.required.every((k) => n.includes(normTitle(k))))).length;
+    console.log(`教材追加の反映確認 ${addConfirmed}/${addBatch.length} 件。`);
+  }
   const afterCounts = {};
   for (const e of after) afterCounts[e.category_name || '(なし)'] = (afterCounts[e.category_name || '(なし)'] ?? 0) + 1;
   console.log('実行後のフォルダー別件数:', Object.entries(afterCounts).map(([k, v]) => `${k} ${v}`).join(' / '));
