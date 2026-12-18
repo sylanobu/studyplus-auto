@@ -73,6 +73,810 @@ async function loadConsumer() {
   return { key, secret };
 }
 
+
+// 教材ルート照合（2026-12-18 本人「全教材スタプラ入ってる？」）
+// Notionルート66教材（教材ルート_20261218.xlsx、親タスク無し+開始日あり、
+// AI用ビューで再取得し66件一致を確認済み）が本棚にあるかを、
+// ログ末尾の全教材一覧を目視転記せずに判定するためのもの。
+// keys: 代替案の配列。各代替案の部分文字列が全て含まれる本棚教材名があれば「あり」。
+// activity: 書籍名でない総称・活動名。本棚に無くても「不足」とは数えない。
+const ROUTE_CHECK_20261218 = [
+ {
+  "subject": "英語",
+  "name": "必携英単語 LEAP",
+  "keys": [
+   [
+    "leap"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "英語",
+  "name": "ぐんぐん伸びる英語長文 BASIC",
+  "keys": [
+   [
+    "ぐんぐん",
+    "basic"
+   ],
+  ],
+  "ambiguousKeys": [
+   [
+    "ぐんぐん読める"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "英語",
+  "name": "関正生の英文解釈ポラリス1 標準編",
+  "keys": [
+   [
+    "解釈ポラリス1"
+   ],
+   [
+    "英文解釈ポラリス"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "英語",
+  "name": "関正生の英文法ポラリス1 標準編",
+  "keys": [
+   [
+    "文法ポラリス1"
+   ],
+   [
+    "英文法ポラリス1"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "英語",
+  "name": "ぐんぐん伸びる英語長文 STANDARD",
+  "keys": [
+   [
+    "ぐんぐん",
+    "standard"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "英語",
+  "name": "共通テスト 英語\\[リスニング\\]の点数が面白いほど取れる本",
+  "keys": [
+   [
+    "リスニング",
+    "面白いほど"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "英語",
+  "name": "基礎英作文問題精講",
+  "keys": [
+   [
+    "基礎英作文"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "英語",
+  "name": "解釈音読",
+  "keys": [
+   [
+    "解釈音読"
+   ]
+  ],
+  "activity": true
+ },
+ {
+  "subject": "英語",
+  "name": "飛翔のための英文読解講義(応用)",
+  "keys": [
+   [
+    "飛翔"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "英語",
+  "name": "関正生の英文法ポラリス2 応用編",
+  "keys": [
+   [
+    "文法ポラリス2"
+   ],
+   [
+    "英文法ポラリス2"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "英語",
+  "name": "ぐんぐん伸びる英語長文 ADVANCED",
+  "keys": [
+   [
+    "ぐんぐん",
+    "advanced"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "英語",
+  "name": "まる暗記ゼロのイディオムマスター",
+  "keys": [
+   [
+    "イディオムマスター"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "英語",
+  "name": "アプリ『リスパス』",
+  "keys": [
+   [
+    "リスパス"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "英語",
+  "name": "大学入試英作文ハイパートレーニング 和文英訳編",
+  "keys": [
+   [
+    "英作文ハイパートレーニング",
+    "和文英訳"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "英語",
+  "name": "英文法ファイナル演習ポラリス1 標準編（黒ポラリス）",
+  "keys": [
+   [
+    "ファイナル演習ポラリス"
+   ],
+   [
+    "黒ポラリス"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "英語",
+  "name": "記述式演習",
+  "keys": [
+   [
+    "記述式演習"
+   ]
+  ],
+  "activity": true
+ },
+ {
+  "subject": "英語",
+  "name": "難関大選抜 英作文ハイパートレーニング",
+  "keys": [
+   [
+    "難関大選抜",
+    "英作文"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "英語",
+  "name": "模試等々",
+  "keys": [
+   [
+    "模試等々"
+   ]
+  ],
+  "activity": true
+ },
+ {
+  "subject": "英語",
+  "name": "英語長文講義の実況中継2",
+  "keys": [
+   [
+    "英語長文講義の実況中継2"
+   ],
+   [
+    "長文講義の実況中継",
+    "2"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "英語",
+  "name": "志望校過去問演習",
+  "keys": [
+   [
+    "志望校過去問"
+   ]
+  ],
+  "activity": true
+ },
+ {
+  "subject": "英語",
+  "name": "共通テスト対策",
+  "keys": [
+   [
+    "共通テスト対策"
+   ]
+  ],
+  "activity": true
+ },
+ {
+  "subject": "数学",
+  "name": "チャート式 基礎からの数学I+A（青チャート）",
+  "keys": [
+   [
+    "チャート式基礎からの数学i+a"
+   ],
+   [
+    "青チャート",
+    "ia"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "数学",
+  "name": "チャート式 基礎からの数学II+B（青チャート）",
+  "keys": [
+   [
+    "チャート式基礎からの数学2+b"
+   ],
+   [
+    "チャート式基礎からの数学ii+b"
+   ],
+   [
+    "青チャート",
+    "iib"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "数学",
+  "name": "1対1対応の演習／数学シリーズ",
+  "keys": [
+   [
+    "1対1対応の演習"
+   ],
+   [
+    "一対一対応の演習"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "数学",
+  "name": "数学の真髄 基本原理追究編",
+  "keys": [
+   [
+    "数学の真髄"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "数学",
+  "name": "志望校過去問演習",
+  "keys": [
+   [
+    "志望校過去問"
+   ]
+  ],
+  "activity": true
+ },
+ {
+  "subject": "数学",
+  "name": "文系数学のプラチカ（またはスタンダード演習）",
+  "keys": [
+   [
+    "文系数学のプラチカ"
+   ],
+   [
+    "プラチカ"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "数学",
+  "name": "共通テスト対策",
+  "keys": [
+   [
+    "共通テスト対策"
+   ]
+  ],
+  "activity": true
+ },
+ {
+  "subject": "国語",
+  "name": "入試現代文へのアクセス 基本編",
+  "keys": [
+   [
+    "アクセス",
+    "基本編"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "国語",
+  "name": "八澤の古文ベーシック",
+  "keys": [
+   [
+    "古文ベーシック"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "国語",
+  "name": "助動詞",
+  "keys": [
+   [
+    "助動詞"
+   ]
+  ],
+  "activity": true
+ },
+ {
+  "subject": "国語",
+  "name": "現代文読解をはじめからていねいに",
+  "keys": [
+   [
+    "はじめからていねいに"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "国語",
+  "name": "古文単語330",
+  "keys": [
+   [
+    "古文単語330"
+   ],
+   [
+    "古文単語315"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "国語",
+  "name": "八澤の古文スタンダード",
+  "keys": [
+   [
+    "古文スタンダード"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "国語",
+  "name": "古文常識動画",
+  "keys": [
+   [
+    "古文常識"
+   ]
+  ],
+  "activity": true
+ },
+ {
+  "subject": "国語",
+  "name": "現代文読解力の開発講座",
+  "keys": [
+   [
+    "読解力の開発講座"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "国語",
+  "name": "入試現代文へのアクセス 応用編",
+  "keys": [
+   [
+    "アクセス",
+    "応用編"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "国語",
+  "name": "大学受験ムビスタ 岡本のたった3時間で漢文句法",
+  "keys": [
+   [
+    "漢文句法"
+   ],
+   [
+    "ムビスタ",
+    "漢文"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "国語",
+  "name": "ステップアップノート30 古文文法基礎ドリル",
+  "keys": [
+   [
+    "ステップアップノート30"
+   ],
+   [
+    "古文文法基礎ドリル"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "国語",
+  "name": "ステップアップノート10 漢文句形ドリルと演習",
+  "keys": [
+   [
+    "ステップアップノート10"
+   ],
+   [
+    "漢文句形ドリル"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "国語",
+  "name": "大学入試全レベル問題集 古文4",
+  "keys": [
+   [
+    "全レベル問題集古文4"
+   ],
+   [
+    "全レベル問題集",
+    "古文",
+    "4"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "国語",
+  "name": "現代文 読解の基礎講義",
+  "keys": [
+   [
+    "読解の基礎講義"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "国語",
+  "name": "入試現代文へのアクセス 完成編",
+  "keys": [
+   [
+    "アクセス",
+    "完成編"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "国語",
+  "name": "志望校過去問演習",
+  "keys": [
+   [
+    "志望校過去問"
+   ]
+  ],
+  "activity": true
+ },
+ {
+  "subject": "国語",
+  "name": "近代文語文演習",
+  "keys": [
+   [
+    "近代文語文"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "国語",
+  "name": "共通テスト対策",
+  "keys": [
+   [
+    "共通テスト対策"
+   ]
+  ],
+  "activity": true
+ },
+ {
+  "subject": "日本史",
+  "name": "河野塾ism 徹底基礎講座【日本史：通史】",
+  "keys": [
+   [
+    "徹底基礎講座",
+    "日本史",
+    "通史"
+   ],
+   [
+    "河野塾",
+    "通史"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "日本史",
+  "name": "日本史探求一問一答【完全版】",
+  "keys": [
+   [
+    "日本史",
+    "一問一答"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "日本史",
+  "name": "実戦日本史100題",
+  "keys": [
+   [
+    "日本史100題"
+   ],
+   [
+    "実戦日本史"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "日本史",
+  "name": "日本史標準問題精講",
+  "keys": [
+   [
+    "日本史標準問題精講"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "日本史",
+  "name": "日本史の論点",
+  "keys": [
+   [
+    "日本史の論点"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "日本史",
+  "name": "志望校過去問演習",
+  "keys": [
+   [
+    "志望校過去問"
+   ]
+  ],
+  "activity": true
+ },
+ {
+  "subject": "日本史",
+  "name": "河野塾ism 徹底基礎講座【日本史：演習】",
+  "keys": [
+   [
+    "徹底基礎講座",
+    "日本史",
+    "演習"
+   ],
+   [
+    "河野塾",
+    "演習"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "日本史",
+  "name": "共通テスト対策",
+  "keys": [
+   [
+    "共通テスト対策"
+   ]
+  ],
+  "activity": true
+ },
+ {
+  "subject": "政治・経済",
+  "name": "蔭山の共通テスト 政治・経済",
+  "keys": [
+   [
+    "蔭山",
+    "政治"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "政治・経済",
+  "name": "共通テスト 政治・経済 集中講義",
+  "keys": [
+   [
+    "政治経済集中講義"
+   ],
+   [
+    "政治・経済",
+    "集中講義"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "政治・経済",
+  "name": "共通テスト対策",
+  "keys": [
+   [
+    "共通テスト対策"
+   ]
+  ],
+  "activity": true
+ },
+ {
+  "subject": "情報",
+  "name": "藤原進之介の ゼロから始める情報I",
+  "keys": [
+   [
+    "ゼロから始める情報"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "情報",
+  "name": "マーク式基礎問題集 情報I",
+  "keys": [
+   [
+    "マーク式基礎問題集",
+    "情報"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "情報",
+  "name": "小船幹生の共通テスト情報Ⅰ プログラミング集中攻略",
+  "keys": [
+   [
+    "プログラミング集中攻略"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "情報",
+  "name": "共通テスト対策",
+  "keys": [
+   [
+    "共通テスト対策"
+   ]
+  ],
+  "activity": true
+ },
+ {
+  "subject": "副教科",
+  "name": "きめる！共通テスト 化学基礎",
+  "keys": [
+   [
+    "きめる",
+    "化学基礎"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "副教科",
+  "name": "きめる！共通テスト 物理基礎",
+  "keys": [
+   [
+    "きめる",
+    "物理基礎"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "副教科",
+  "name": "短期攻略 大学入学共通テスト 化学基礎",
+  "keys": [
+   [
+    "短期攻略",
+    "化学基礎"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "副教科",
+  "name": "短期攻略 大学入学共通テスト 物理基礎",
+  "keys": [
+   [
+    "短期攻略",
+    "物理基礎"
+   ]
+  ],
+  "activity": false
+ },
+ {
+  "subject": "副教科",
+  "name": "共通テスト対策",
+  "keys": [
+   [
+    "共通テスト対策"
+   ]
+  ],
+  "activity": true
+ }
+];
+function normTitle(s) {
+  return (s ?? '').normalize('NFKC').toLowerCase()
+    .replace(/[\s・、。:：;；!！?？\[\]【】()（）「」『』/／\\|｜\-ー―_~〜+＋=＝*＊#＃@＠]/g, '');
+}
+function routeCheck(entries) {
+  const titles = entries.map((e) => ({ raw: e.material_title ?? '', norm: normTitle(e.material_title) }));
+  const present = [], missing = [], ambiguous = [], activity = [];
+  const matchesAlt = (t, alt) => alt.every((k) => t.norm.includes(normTitle(k)));
+  for (const r of ROUTE_CHECK_20261218) {
+    const hits = [...new Map(
+      titles.filter((t) => r.keys.some((alt) => matchesAlt(t, alt)))
+        .map((t) => [t.raw, t]),
+    ).values()];
+    const exact = hits.find((t) => t.norm.includes(normTitle(r.name)));
+    if (exact) { present.push([r, exact.raw]); continue; }
+    if (hits.length === 1) { present.push([r, hits[0].raw]); continue; }
+    if (hits.length > 1) {
+      ambiguous.push([r, hits.map((t) => t.raw), '候補が複数']);
+      continue;
+    }
+    // 全キー一致なし: 曖昧キー一致、または複数キーの一部だけ一致する候補は
+    // 「なし」と断定せず曖昧として候補を提示する。
+    const ambHits = titles.filter((t) => (r.ambiguousKeys ?? []).some((alt) => matchesAlt(t, alt)));
+    const partial = titles.filter((t) => r.keys.some((alt) =>
+      alt.length > 1 && alt.some((k) => { const nk = normTitle(k); return nk.length >= 3 && !/^\d+$/.test(nk) && t.norm.includes(nk); })));
+    const candidates = [...new Set([...ambHits, ...partial].map((t) => t.raw))];
+    if (candidates.length && !r.activity) {
+      ambiguous.push([r, candidates, ambHits.length ? '似た教材あり（別書の可能性）' : '部分一致のみ']);
+    } else if (r.activity) activity.push(r);
+    else missing.push(r);
+  }
+  console.log(`\nルート教材の本棚有無: ある ${present.length}/66、ない ${missing.length}、曖昧 ${ambiguous.length}、活動名で本棚対象外 ${activity.length}`);
+  console.log('--- ある ---');
+  for (const [r, raw] of present) console.log(`  [${r.subject}] ${r.name} <= ${raw}`);
+  console.log('--- ない教材（本棚に追加が要る候補） ---');
+  for (const r of missing) console.log(`  [${r.subject}] ${r.name}`);
+  console.log('--- 曖昧（候補提示のみ、あるとは断定しない） ---');
+  for (const [r, candidates, reason] of ambiguous) {
+    console.log(`  [${r.subject}] ${r.name}（${reason}）候補: ${candidates.join(' / ')}`);
+  }
+  console.log('--- 活動名（本棚に無くてよい） ---');
+  for (const r of activity) console.log(`  [${r.subject}] ${r.name}`);
+}
+
 const FOLDERS = ['受験', '学校教材', '模試', 'スタサプ', '読書・その他', '資格試験'];
 
 // 旧フォルダー -> 新フォルダー（統合・改名の対象）
@@ -421,7 +1225,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
   // 実行コード特定用バナー（ログで版を確認できるように）
-  console.log(`organize.mjs version: restructure-20261218b / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
+  console.log(`organize.mjs version: restructure-20261218d+routecheck / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
   let json, token = null, username = null;
   if (fixturePath) {
     json = JSON.parse(await readFile(fixturePath, 'utf8'));
@@ -471,6 +1275,7 @@ async function main() {
     console.log('動かさない指定:');
     for (const e of skipped) console.log(`  ${e.material_title}（現在: ${e.category_name || 'なし'}）`);
   }
+  if (report) routeCheck(entries);
   if (report) {
     console.log('\n全教材一覧（教材名\tmaterial_code\tカテゴリ）:');
     for (const e of entries) console.log(`  ${e.material_title}\t${e.material_code}\t${e.category_name || ''}`);
