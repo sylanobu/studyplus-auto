@@ -76,19 +76,33 @@ async function loadConsumer() {
 const FOLDERS = ['受験', '学校教材', '模試', 'スタサプ', '読書・その他', '資格試験'];
 
 // 旧フォルダー -> 新フォルダー（統合・改名の対象）
+// 本人指示（2026-12-18）: 今やってる/これからは分けず「受験」に統合、
+// 「学校」は「学校教材」、「読書・その他」「模試」「スタサプ」はそのまま、
+// 「資格試験」を作って英検を入れる。
+// 「今やる」「一橋」「読書」は、もし実在した場合だけの旧名エイリアス
+// （存在しなければ計画に出ない）。
 const LEGACY_FOLDERS = {
   '一橋・今やってる': '受験',
   '一橋・これから': '受験',
   '学校': '学校教材',
+  '今やる': '受験',
+  '一橋': '受験',
+  '読書': '読書・その他',
 };
 // 改名（PUT）で移せる組み合わせ: 旧名 -> 新名。
-// 「一橋・これから」は統合先「受験」が改名で出来た後、教材移動+削除。
+// 改名対象フォルダーの中身は移動として数えない（そのまま新名になる）。
+// 「一橋・これから」は統合先「受験」が改名で出来た後、
+// 明確な分だけ教材移動し、空になれば削除候補
+// （本人判断待ちが残れば削除しない）。
 const RENAMES = [
   ['一橋・今やってる', '受験'],
+  ['今やる', '受験'],
+  ['一橋', '受験'],
   ['学校', '学校教材'],
+  ['読書', '読書・その他'],
 ];
-// 無ければ作成（POST）するフォルダー
-const CREATE_FOLDERS = ['受験', '学校教材', '資格試験'];
+// 無ければ作成（POST）するフォルダー（移動先が必ず存在するように全構成分）
+const CREATE_FOLDERS = FOLDERS;
 
 // 動かさない教材（判定より優先）
 const SKIP_PATTERNS = [
@@ -180,6 +194,10 @@ const RULES = [
 
 // 表記ゆれ正規化: 全角英数字→半角など（NFKC）。判定は正規化後タイトルで行う。
 const normalize = (t) => (t ?? '').normalize('NFKC');
+// カテゴリ名の照合用正規化。APIのカテゴリ一覧と教材側 category_name で
+// 空白・全半角がずれても同一フォルダーとして扱う
+// （ずれていると改名対象の中身まで移動計画に数えてしまうため）。
+const normCat = (t) => normalize(t).trim().replace(/\s+/g, '');
 
 // 振り分け先が曖昧な教材（2026-12-18 本人指示「勝手に判断せんといてね」）。
 // 勝手に決めず、候補と理由を一覧にして本人判断待ちにする。
@@ -202,7 +220,7 @@ const AMBIGUOUS = [
 function classify(rawTitle, currentCategory = '') {
   const title = normalize(rawTitle);
   // テスト直しカテゴリは全件 学校教材
-  if (currentCategory === 'テスト直し') return { action: 'move', folder: '学校教材' };
+  if (normCat(currentCategory) === 'テスト直し') return { action: 'move', folder: '学校教材' };
   // 資格試験（英検等）は「過去問」skip より優先して 資格試験 へ
   if (/英検/.test(title)) return { action: 'move', folder: '資格試験' };
   for (const p of SKIP_PATTERNS) if (p.test(title)) return { action: 'skip', reason: '動かさない指定' };
@@ -219,53 +237,77 @@ function classify(rawTitle, currentCategory = '') {
 // 構成変更計画: 改名できる旧フォルダーは改名し、その中の教材は動かさない。
 // 改名できない（統合先が既にある等）旧フォルダーの教材は移動する。
 function planStructure(categories) {
-  const byName = new Map(categories.map((c) => [c.category_name, c]));
+  const byName = new Map(categories.map((c) => [normCat(c.category_name), c]));
   const renames = [], creates = [], renamedFrom = new Set();
   const willExist = new Set(byName.keys());
   for (const [from, to] of RENAMES) {
-    if (byName.has(from) && !willExist.has(to)) {
-      renames.push({ from, to, id: byName.get(from).user_category_id, color: byName.get(from).category_color });
-      renamedFrom.add(from);
-      willExist.add(to);
+    if (byName.has(normCat(from)) && !willExist.has(normCat(to))) {
+      const cat = byName.get(normCat(from));
+      renames.push({ from: cat.category_name, to, id: cat.user_category_id, color: cat.category_color });
+      renamedFrom.add(normCat(from));
+      willExist.add(normCat(to));
     }
   }
   const fallbackColor = categories.find((c) => c.category_color)?.category_color ?? '';
   for (const name of CREATE_FOLDERS) {
-    if (!willExist.has(name)) {
+    if (!willExist.has(normCat(name))) {
       creates.push({ name, color: fallbackColor });
-      willExist.add(name);
+      willExist.add(normCat(name));
     }
   }
   // 実行後に空になる旧カテゴリ（削除候補。実削除は再取得で空確認後）
   const deleteCandidates = Object.keys(LEGACY_FOLDERS)
-    .filter((name) => byName.has(name) && !renamedFrom.has(name))
-    .map((name) => ({ name, id: byName.get(name).user_category_id }));
+    .filter((name) => byName.has(normCat(name)) && !renamedFrom.has(normCat(name)))
+    .map((name) => ({ name: byName.get(normCat(name)).category_name, id: byName.get(normCat(name)).user_category_id }));
   return { renames, creates, deleteCandidates, renamedFrom };
 }
 
 function planMoves(entries, renamedFrom = new Set()) {
   const moves = [], already = [], skipped = [], unknown = [], ambiguous = [];
+  const folderSet = new Set(FOLDERS.map(normCat));
   for (const e of entries) {
     const title = e.material_title ?? '';
     const current = e.category_name ?? '';
+    const currentNorm = normCat(current);
     const override = OVERRIDES.find(([p]) => p.test(normalize(title)));
-    if (override && current !== override[1]) {
+    if (override && currentNorm !== normCat(override[1])) {
       moves.push({ entry: e, from: current || '(なし)', to: override[1] });
       continue;
     }
-    // 旧フォルダー内: 改名で移る分は不動、それ以外は統合先へ移動。
-    // ただし曖昧教材は統合でも勝手に決めず本人判断待ち（旧フォルダーに残る）。
-    if (current in LEGACY_FOLDERS) {
+    // 本人の明示指示は既存フォルダー内でも優先:
+    // 英検は「資格試験」へ、LEAP等の受験向けは学校教材ではなく「受験」へ。
+    if (/英検/.test(normalize(title)) && currentNorm !== '資格試験') {
+      moves.push({ entry: e, from: current || '(なし)', to: '資格試験' });
+      continue;
+    }
+    if (/LEAP/i.test(normalize(title)) && currentNorm === '学校教材') {
+      moves.push({ entry: e, from: current, to: '受験' });
+      continue;
+    }
+    // 旧フォルダー内:
+    // - 改名対象フォルダーの中身は移動に数えない（改名でそのまま新名になる）。
+    // - ただし判定が明確で統合先と違う教材（学校内のLEAP等）は判定先へ移動。
+    // - 改名できない旧フォルダー（一橋・これから等）は、明確な分だけ統合先へ移動。
+    // - 曖昧教材は統合でも勝手に決めず本人判断待ち（旧フォルダーに残るため
+    //   そのフォルダーは空にならず削除されない）。
+    if (currentNorm in LEGACY_FOLDERS) {
+      const target = LEGACY_FOLDERS[currentNorm];
       const amb = AMBIGUOUS.find(([pat]) => pat.test(normalize(title)));
-      if (amb && !renamedFrom.has(current)) {
+      if (amb && !renamedFrom.has(currentNorm)) {
         ambiguous.push({ entry: e, candidates: amb[1], reason: amb[2] });
         continue;
       }
-      if (renamedFrom.has(current)) already.push(e);
-      else moves.push({ entry: e, from: current, to: LEGACY_FOLDERS[current] });
+      const c = classify(title, current);
+      if (c.action === 'move' && normCat(c.folder) !== normCat(target)) {
+        moves.push({ entry: e, from: current, to: c.folder });
+      } else if (renamedFrom.has(currentNorm)) {
+        already.push(e);
+      } else {
+        moves.push({ entry: e, from: current, to: target });
+      }
       continue;
     }
-    if (FOLDERS.includes(current)) { already.push(e); continue; }
+    if (folderSet.has(currentNorm)) { already.push(e); continue; }
     const c = classify(title, current);
     if (c.action === 'move') moves.push({ entry: e, from: current || '(なし)', to: c.folder });
     else if (c.action === 'skip') skipped.push(e);
@@ -417,6 +459,8 @@ async function main() {
     console.log(`  ${m.entry.material_title} : ${m.from} -> ${m.to}`);
   }
   console.log('移動先別:', Object.entries(byFolder).map(([k, v]) => `${k} ${v}`).join(' / ') || 'なし');
+  const renamedCount = entries.filter((e) => structure.renamedFrom.has(normCat(e.category_name ?? ''))).length;
+  if (renamedCount > 0) console.log(`改名でそのまま移る分（移動計画には含めない）: ${renamedCount} 件`);
   console.log(`既にフォルダー内 ${already.length} 件 / 動かさない ${skipped.length} 件 / 本人判断待ち ${ambiguous.length} 件 / 判定なし ${unknown.length} 件`);
   const folderCounts = {};
   for (const e of entries) folderCounts[e.category_name || '(なし)'] = (folderCounts[e.category_name || '(なし)'] ?? 0) + 1;
@@ -510,7 +554,7 @@ async function main() {
 
   // 空になった旧カテゴリだけ削除（中身が残っていれば残して報告）
   for (const d of structure.deleteCandidates) {
-    const remaining = after.filter((e) => (e.category_name ?? '') === d.name).length;
+    const remaining = after.filter((e) => normCat(e.category_name ?? '') === normCat(d.name)).length;
     if (remaining > 0) {
       console.log(`旧カテゴリ ${d.name} は ${remaining} 件残っているため削除しません。`);
       continue;
