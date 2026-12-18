@@ -420,6 +420,8 @@ async function login() {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
+  // 実行コード特定用バナー（ログで版を確認できるように）
+  console.log(`organize.mjs version: restructure-20261218b / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
   let json, token = null, username = null;
   if (fixturePath) {
     json = JSON.parse(await readFile(fixturePath, 'utf8'));
