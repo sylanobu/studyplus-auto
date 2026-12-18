@@ -71,7 +71,7 @@ const SKIP_PATTERNS = [
   /^TED$/i,
   /mikan/i,
   /DMM英会話/,
-  /英検.*過去問/,
+  /英検/, // 資格試験（過去問含む）は動かさない
   /チャート式基礎/, // 青チャートかどうか不明なため
 ];
 
@@ -99,6 +99,10 @@ const RULES = [
     /青チャート/,
     /日本史一問一答/,
     /河野塾|徹底基礎講座\s*日本史|日本史\s*通史/,
+    /入試現代文へのアクセス|アクセス.*基本編/,
+    /ゼロから覚醒はじめよう現代文/,
+    /上級現代文/,
+    /八澤のたった6時間で古典文法/,
   ]],
   ['一橋・これから', [
     /ポラリス\s*2|ポラリス2/,
@@ -112,6 +116,19 @@ const RULES = [
     /日本史標準問題精講|日本史標問/,
     /ゼロから始める情報/,
     /プログラミング集中攻略/,
+    // 計画外だが受験用の基礎教材（2026-12-18 判定なし44件の振り分け）
+    /現代文読解の基礎講義/,
+    /八澤のたった3時間で古文読解/,
+    /大学入試全レベル問題集古文/,
+    /品詞分解と逐語訳/,
+    /古文単語330/,
+    /現代文100字要約/,
+    /入門問題精講/,
+    /入試頻出漢字/,
+    /体系古典文法/,
+    /古典文法必修ノート/,
+    /論理エンジン/,
+    /高校対応数学/,
   ]],
   ['学校', [
     /EARTHRISE/i,
@@ -127,6 +144,20 @@ const RULES = [
     /保健体育/,
     /体育スライド/,
     /Heartening/i,
+    /Approach to SDGs/i,
+    /Reading\s*Fla/i, // Reading Flash / FlaStage 表記ゆれ
+    /WORDBOX/i,
+    /Active Listening/i,
+    /英語の発音ノート/,
+    /ライティングメソッド/,
+    /構文IV/,
+    /ニューアチーブ/,
+    /生物レポート/,
+    /物理基礎ワークシート/,
+    /セミナー物理基礎/,
+    /歴史総合/,
+    /^公共$/,
+    /^生物基礎$/,
   ]],
   ['読書・その他', [
     /宿わたる教室|366日|告白撃|白鷺立つ|灰原くんの強くて青春ニューゲーム|ブレイクショットの軌跡|近畿地方のある場所について/,
@@ -134,7 +165,13 @@ const RULES = [
   ]],
 ];
 
-function classify(title) {
+// 表記ゆれ正規化: 全角英数字→半角など（NFKC）。判定は正規化後タイトルで行う。
+const normalize = (t) => (t ?? '').normalize('NFKC');
+
+function classify(rawTitle, currentCategory = '') {
+  const title = normalize(rawTitle);
+  // テスト直しカテゴリは全件 学校
+  if (currentCategory === 'テスト直し') return { action: 'move', folder: '学校' };
   for (const p of SKIP_PATTERNS) if (p.test(title)) return { action: 'skip', reason: '動かさない指定' };
   for (const [folder, patterns] of RULES) {
     for (const p of patterns) if (p.test(title)) return { action: 'move', folder };
@@ -147,13 +184,13 @@ function planMoves(entries) {
   for (const e of entries) {
     const title = e.material_title ?? '';
     const current = e.category_name ?? '';
-    const override = OVERRIDES.find(([p]) => p.test(title));
+    const override = OVERRIDES.find(([p]) => p.test(normalize(title)));
     if (override && current !== override[1]) {
       moves.push({ entry: e, from: current || '(なし)', to: override[1] });
       continue;
     }
     if (FOLDERS.includes(current)) { already.push(e); continue; }
-    const c = classify(title);
+    const c = classify(title, current);
     if (c.action === 'move') moves.push({ entry: e, from: current || '(なし)', to: c.folder });
     else if (c.action === 'skip') skipped.push(e);
     else unknown.push(e);
