@@ -690,6 +690,9 @@ const ROUTE_CHECK_20261218 = [
   "keys": [
    [
     "日本史標準問題精講"
+   ],
+   [
+    "日本史B標準問題精講"
    ]
   ],
   "activity": false
@@ -924,15 +927,22 @@ function routeCheck(entries) {
 
 
 // ---- ルート教材の追加（2026-12-19 本人「追加しよう」） ----
-// 照合で「ない」だった30件から「共通テスト対策【実践】〜」4件を除いた26件
-// （2026-12-19 本人指示: 共テ対策は教材ではなく期間を表すだけなので追加対象外）。
+// 2026-12-19 本人指摘「追加してる教材変だよ？」を受け、Notion AI用ビューで
+// 親タスク無し+開始日ありを再取得して照合し直した結果の10件だけ。
+// Notionルートは68件（教材66件＋課題・後期中間②）。旧追加リスト26件のうち
+// ルートに無い16件（基礎英文法/ターゲット1900/合格る計算2冊/基本事項完全習得/
+// 文系の数学重要事項/プラチカIII/共テ現代文・古文漢文面白いほど/古文上達56/
+// 漢文早覚え/時代と流れ2冊/世界史標問/倫理政経標問/情報I標問）は追加対象から外し、
+// 既に本棚にある分は下の WRONG_MATERIALS で削除対象にする。
+// 「共通テスト対策【実践】〜」は期間表示のため追加対象外（削除対象）。
 // 既に本棚にあるものは追加しない。
 // required: 検索候補が全て含むべき判別トークン（正規化後）。
 // forbidden: 含んでいたら別教材として除外するトークン（巻・編の取り違え防止）。
 // 候補が一意に決まる時だけ既存教材として追加し、複数残れば曖昧として追加しない。
 // 候補が0件の時だけオリジナル教材として作成する。
 const ADD_ROUTE_MATERIALS = [
-  // 英語
+  // 英語（Notion短縮名: 解釈ポラ①/面白いL/基礎英作文/飛翔/文法ポラ②/
+  // イディマス/リスパス/英作ハイ和文/黒ポラ①）
   { subject:'英語', name:'関正生の英文解釈ポラリス1 標準編', isbn:'9784046062390', keyword:'関正生の英文解釈ポラリス1', required:['解釈ポラリス1'], forbidden:['ポラリス2','応用'] },
   { subject:'英語', name:'共通テスト 英語[リスニング]の点数が面白いほど取れる本', isbn:'9784046062444', keyword:'共通テスト 英語 リスニング 面白いほど', required:['リスニング','面白いほど'], forbidden:['リーディング'] },
   { subject:'英語', name:'基礎英作文問題精講', isbn:'9784010349656', keyword:'基礎英作文問題精講', required:['基礎英作文問題精講'], forbidden:[] },
@@ -942,27 +952,9 @@ const ADD_ROUTE_MATERIALS = [
   { subject:'英語', name:'アプリ『リスパス』', keyword:'リスパス', index:'itunes_app', required:['リスパス'], forbidden:[] },
   { subject:'英語', name:'大学入試英作文ハイパートレーニング 和文英訳編', isbn:'9784342207785', keyword:'英作文ハイパートレーニング 和文英訳', required:['ハイパートレーニング','和文英訳'], forbidden:['自由英作文'] },
   { subject:'英語', name:'英文法ファイナル演習ポラリス1 標準編（黒ポラリス）', isbn:'9784046043726', keyword:'英文法ファイナル演習ポラリス1', required:['ファイナル演習ポラリス1'], forbidden:['ポラリス2','ポラリス3'] },
-  { subject:'英語', name:'基礎英文法問題精講', isbn:'9784010348123', keyword:'基礎英文法問題精講', required:['基礎英文法問題精講'], forbidden:[] },
-  { subject:'英語', name:'英単語ターゲット1900', keyword:'英単語ターゲット1900', required:['ターゲット1900'], forbidden:['ターゲット1400','ターゲット1200'] },
-  // 数学
-  { subject:'数学', name:'合格る計算 数学I・A・II・B', isbn:'9784578243434', keyword:'合格る計算 数学', required:['合格る計算'], forbidden:['数学iii','数学3'] },
-  { subject:'数学', name:'合格る計算 数学III', isbn:'9784578243441', keyword:'合格る計算 数学III', required:['合格る計算','iii'], forbidden:[] },
-  { subject:'数学', name:'大学入試数学の基本事項完全習得編', keyword:'大学入試数学の基本事項完全習得編', required:['基本事項完全習得'], forbidden:[] },
-  { subject:'数学', name:'文系の数学 重要事項完全習得編', isbn:'9784777228669', keyword:'文系の数学 重要事項完全習得編', required:['文系の数学','重要事項完全習得'], forbidden:['理系'] },
-  { subject:'数学', name:'理系数学の良問プラチカ 数学III', isbn:'9784777227228', keyword:'理系数学の良問プラチカ 数学III', required:['プラチカ','iii'], forbidden:[] },
-  // 国語
-  { subject:'国語', name:'共通テスト 国語[現代文]の点数が面白いほど取れる本', keyword:'共通テスト 国語 現代文 面白いほど', required:['現代文','面白いほど'], forbidden:['古文'] },
-  { subject:'国語', name:'共通テスト 古文・漢文の点数が面白いほど取れる本', keyword:'共通テスト 古文 漢文 面白いほど', required:['古文','漢文','面白いほど'], forbidden:[] },
-  { subject:'国語', name:'古文上達 読解と演習56', keyword:'古文上達 読解と演習56', required:['古文上達','56'], forbidden:[] },
-  { subject:'国語', name:'漢文早覚え速答法 共通テスト対応版', keyword:'漢文早覚え速答法', required:['漢文早覚え速答法'], forbidden:[] },
-  // 日本史
-  { subject:'日本史', name:'時代と流れで覚える！日本史B用語', isbn:'9784578241652', keyword:'時代と流れで覚える 日本史B用語', required:['時代と流れ','日本史'], forbidden:['世界史'] },
-  { subject:'日本史', name:'日本史B標準問題精講', isbn:'9784010345832', keyword:'日本史B標準問題精講', required:['日本史','標準問題精講'], forbidden:['世界史'] },
-  // その他
-  { subject:'世界史', name:'世界史B標準問題精講', isbn:'9784010345849', keyword:'世界史B標準問題精講', required:['世界史','標準問題精講'], forbidden:['日本史'] },
-  { subject:'世界史', name:'時代と流れで覚える！世界史B用語', isbn:'9784578241645', keyword:'時代と流れで覚える 世界史B用語', required:['時代と流れ','世界史'], forbidden:['日本史'] },
-  { subject:'倫理政経', name:'倫理、政治・経済標準問題精講', keyword:'倫理 政治 経済 標準問題精講', required:['標準問題精講'], forbidden:['日本史','世界史','地理','数学','現代文','古文','情報'] },
-  { subject:'情報', name:'情報I 標準問題精講', keyword:'情報 標準問題精講', required:['情報','標準問題精講'], forbidden:[] },
+  // 日本史（Notion短縮名: 日本史標問。正式名称は「日本史標準問題精講 五訂版」、
+  // ISBN 9784010345832。旧追加名「日本史B標準問題精講」はBが余分な誤り）
+  { subject:'日本史', name:'日本史標準問題精講', aliases:['日本史B標準問題精講'], isbn:'9784010345832', keyword:'日本史標準問題精講', required:['日本史','標準問題精講'], forbidden:['世界史'] },
 ];
 
 function alreadyOnShelf(item, entries) {
@@ -1050,7 +1042,8 @@ async function planReplacements(entries, { token, fixture }) {
     if (!item.isbn) continue;
     if (only && !item.name.includes(only)) continue;
     const original = entries.find((e) =>
-      isOriginal(e) && normTitle(e.material_title) === normTitle(item.name));
+      isOriginal(e) && [item.name, ...(item.aliases ?? [])]
+        .some((n) => normTitle(e.material_title) === normTitle(n)));
     if (!original) continue;
     const candidates = await searchMaterials(item, item.isbn, { token, fixture });
     const judged = judgeCandidates(item, candidates, shelfCodes);
@@ -1091,9 +1084,9 @@ function printAdditionPlan(plan) {
 }
 
 // ---- オリジナル教材の表紙画像（2026-12-19 本人「画像設定してくれ」） ----
-// オリジナル作成した11件のうち、表紙画像を確実に特定できた6件だけURLを持つ。
-// 残り5件（飛翔・大学入試数学の基本事項完全習得編・共テ対策日本史・
-// 倫理政経標問・情報I標問）は公開表紙が特定できず、無理に設定しない。
+// ルート内オリジナルのうち、表紙画像を確実に特定できた6件だけURLを持つ。
+// 飛翔は公開表紙が特定できず、無理に設定しない。
+// ルート外の間違い教材（削除対象）には表紙を設定しない（planCoversで除外）。
 // 既存教材（common）は表紙付きのはずなので対象外（有無の確認表示のみ）。
 const COVER_IMAGE_URLS = {
   'まる暗記ゼロのイディオムマスター':
@@ -1106,13 +1099,16 @@ const COVER_IMAGE_URLS = {
     'https://tshop.r10s.jp/book/cabinet/9656/9784010349656_1_2.jpg',
   '共通テスト 英語[リスニング]の点数が面白いほど取れる本':
     'https://media-cdn.kadokawa.co.jp/ijwyneak/1je3qltend/9784046062444.jpg',
+  '日本史標準問題精講':
+    'https://7net.omni7.jp/dw/image/v2/BLHS_PRD/on/demandware.static/-/Sites-book-m-catalog/ja_JP/dw55cfc5b5/281205/1102699629.JPG?sw=1150',
+  // 旧追加名（Bが余分）で作られたオリジナルにも同じ表紙を当てる
   '日本史B標準問題精講':
     'https://7net.omni7.jp/dw/image/v2/BLHS_PRD/on/demandware.static/-/Sites-book-m-catalog/ja_JP/dw55cfc5b5/281205/1102699629.JPG?sw=1150',
 };
 
 function planCovers(entries) {
   const byNorm = new Map(Object.entries(COVER_IMAGE_URLS).map(([t, u]) => [normTitle(t), u]));
-  const originals = entries.filter((e) => isOriginal(e));
+  const originals = entries.filter((e) => isOriginal(e) && !wrongMaterialReason(e));
   const plan = originals.map((e) => {
     const hasImage = Boolean(e.material_image_url || e.material_image_preset_name || e.cover_image_url);
     const url = byNorm.get(normTitle(e.material_title)) ?? null;
@@ -1137,17 +1133,51 @@ function printCoverPlan({ plan, commonNoImage }) {
   console.log(`既存教材（common）で画像フィールドが空のもの: ${commonNoImage.length} 件（対象外・確認のみ）`);
 }
 
-// ---- 共テ対策教材の本棚削除計画（2026-12-19 本人指示） ----
-// 「共通テスト対策【実践】〜」は教材ではなく期間表示のため、
-// 既に追加済みの分を本棚から外す対象にする。
+// ---- 本棚削除計画（2026-12-19 本人指示・指摘） ----
+// (a) 「共通テスト対策【実践】〜」は教材ではなく期間表示のため外す。
+// (b) Notionルート（親タスク無し+開始日あり、教材66件）に無いのに
+//     旧追加リストで入れてしまった教材は「間違い」として外す。
+//     根拠は2026-12-19のNotion再取得（68件=教材66+課題・後期中間②）で、
+//     下記16種はいずれもルートに存在しない。似た名前のルート教材は残す:
+//     文系プラチカ（プラチカIIIとは別）、日本史標準問題精講、
+//     共テリスニング面白いほど（面白いL）、基礎英作文（基礎英文法とは別）。
+// tokens: 正規化タイトルが全て含む場合に一致。forbidden: 含んだら除外。
+const WRONG_MATERIALS = [
+  { label:'共通テスト対策【実践】系（期間表示）', tokens:['共通テスト対策実践'] },
+  { label:'基礎英文法問題精講（ルート外）', tokens:['基礎英文法問題精講'] },
+  { label:'英単語ターゲット1900（ルート外）', tokens:['ターゲット1900'] },
+  { label:'合格る計算（ルート外）', tokens:['合格る計算'] },
+  { label:'大学入試数学の基本事項完全習得編（ルート外）', tokens:['基本事項完全習得'] },
+  { label:'文系の数学 重要事項完全習得編（ルート外）', tokens:['文系の数学','重要事項完全習得'] },
+  { label:'理系数学の良問プラチカ 数学III（ルート外）', tokens:['プラチカ','iii'] },
+  { label:'共通テスト 国語[現代文]の点数が面白いほど取れる本（ルート外）', tokens:['現代文','面白いほど'] },
+  { label:'共通テスト 古文・漢文の点数が面白いほど取れる本（ルート外）', tokens:['古文','漢文','面白いほど'] },
+  { label:'古文上達 読解と演習56（ルート外）', tokens:['古文上達'] },
+  { label:'漢文早覚え速答法（ルート外）', tokens:['漢文早覚え速答法'] },
+  { label:'時代と流れで覚える！用語（ルート外）', tokens:['時代と流れ'] },
+  { label:'世界史標準問題精講（ルート外）', tokens:['世界史','標準問題精講'] },
+  { label:'倫理、政治・経済標準問題精講（ルート外）', tokens:['倫理','政治経済','標準問題精講'] },
+  { label:'情報I 標準問題精講（ルート外）', tokens:['情報','標準問題精講'] },
+];
+
+function wrongMaterialReason(entry) {
+  const n = normTitle(entry.material_title);
+  const hit = WRONG_MATERIALS.find((w) =>
+    w.tokens.every((t) => n.includes(normTitle(t))));
+  return hit ? hit.label : null;
+}
+
 function planRemovals(entries) {
-  return entries.filter((e) => normTitle(e.material_title).includes(normTitle('共通テスト対策実践')));
+  return entries
+    .map((e) => ({ entry: e, reason: wrongMaterialReason(e) }))
+    .filter((x) => x.reason)
+    .map((x) => ({ ...x.entry, _removalReason: x.reason }));
 }
 
 function printRemovalPlan(removals) {
-  console.log(`\n本棚削除計画（共通テスト対策【実践】系）: ${removals.length} 件`);
+  console.log(`\n本棚削除計画（期間表示＋Notionルート外の間違い教材）: ${removals.length} 件`);
   for (const e of removals) {
-    console.log(`  [削除対象] ${e.material_title}（現在: ${e.category_name || 'なし'} / ${isOriginal(e) ? 'オリジナル' : '既存教材'}）`);
+    console.log(`  [削除対象] ${e.material_title}（現在: ${e.category_name || 'なし'} / ${isOriginal(e) ? 'オリジナル' : '既存教材'} / 理由: ${e._removalReason}）`);
   }
 }
 
@@ -1344,6 +1374,7 @@ function planMoves(entries, renamedFrom = new Set()) {
   const moves = [], already = [], skipped = [], unknown = [], ambiguous = [];
   const folderSet = new Set(FOLDERS.map(normCat));
   for (const e of entries) {
+    if (wrongMaterialReason(e)) { skipped.push(e); continue; }
     const title = e.material_title ?? '';
     const current = e.category_name ?? '';
     const currentNorm = normCat(current);
@@ -1445,8 +1476,7 @@ function planStandby(entries, targetMoves, renames) {
   const renameTo = new Map(renames.map((r) => [normCat(r.from), r.to]));
   const movingCodes = new Set(targetMoves.map((m) => m.entry.material_code));
   const standby = entries.filter((e) =>
-    entryStatus(e) === 'open' &&
-    !normTitle(e.material_title).includes(normTitle('共通テスト対策実践')));
+    entryStatus(e) === 'open' && !wrongMaterialReason(e));
   const withMove = standby.filter((e) => movingCodes.has(e.material_code));
   const alone = standby
     .filter((e) => !movingCodes.has(e.material_code))
@@ -1547,7 +1577,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
   // 実行コード特定用バナー（ログで版を確認できるように）
-  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials+studying+cover+isbn+unshelf / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
+  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials+studying+cover+isbn+unshelf+routefix20261219 / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
   let json, token = null, username = null;
   if (fixturePath) {
     json = JSON.parse(await readFile(fixturePath, 'utf8'));
@@ -1782,7 +1812,7 @@ async function main() {
     console.log(`表紙設定完了 ${coversDone} 件 / 失敗 ${coverFailed.length} 件${coverFailed.length ? `（${coverFailed.join('、')}）` : ''}。`);
   }
 
-  // 共テ対策【実践】系を本棚から外す（unshelf）
+  // 期間表示＋ルート外の間違い教材を本棚から外す（unshelf）
   let removed = 0;
   for (const e of removalBatch) {
     try {
