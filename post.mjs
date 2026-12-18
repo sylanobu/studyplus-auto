@@ -46,8 +46,8 @@ import { randomUUID } from 'node:crypto';
 
 const API_BASE = 'https://api.studyplus.jp/2';
 // Public constants from the official web bundle (same for every user).
-const CONSUMER_KEY = process.env.STUDYPLUS_CONSUMER_KEY ?? 'QW2GdV9R7gUZGjndVgIgPt6SPwf7raw6';
-const CONSUMER_SECRET = process.env.STUDYPLUS_CONSUMER_SECRET ?? 'U7ZRrKA8BuEBKkgc6c5GteW3hGUyRsRMaPsgf7DgtZH9yjrwZEdPrNIDHYkSqaPM';
+const CONSUMER_KEY = process.env.STUDYPLUS_CONSUMER_KEY || 'QW2GdV9R7gUZGjndVgIgPt6SPwf7raw6';
+const CONSUMER_SECRET = process.env.STUDYPLUS_CONSUMER_SECRET || 'U7ZRrKA8BuEBKkgc6c5GteW3hGUyRsRMaPsgf7DgtZH9yjrwZEdPrNIDHYkSqaPM';
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
