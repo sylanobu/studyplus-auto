@@ -1142,28 +1142,42 @@ function printCoverPlan({ plan, commonNoImage }) {
 //     文系プラチカ（プラチカIIIとは別）、日本史標準問題精講、
 //     共テリスニング面白いほど（面白いL）、基礎英作文（基礎英文法とは別）。
 // tokens: 正規化タイトルが全て含む場合に一致。forbidden: 含んだら除外。
+// 間違い16件＋期間表示4件を1件ずつ明示列挙する（2026-12-19 dry-run #15で
+// 削除計画が共テ対策4件だけになったため、表記ゆれの代替トークンも持つ）。
+// tokenSets: いずれか1組の全トークンを正規化タイトルが含めば一致。
+// forbidden: 含んだら除外（似たルート教材を守る）。
 const WRONG_MATERIALS = [
-  { label:'共通テスト対策【実践】系（期間表示）', tokens:['共通テスト対策実践'] },
-  { label:'基礎英文法問題精講（ルート外）', tokens:['基礎英文法問題精講'] },
-  { label:'英単語ターゲット1900（ルート外）', tokens:['ターゲット1900'] },
-  { label:'合格る計算（ルート外）', tokens:['合格る計算'] },
-  { label:'大学入試数学の基本事項完全習得編（ルート外）', tokens:['基本事項完全習得'] },
-  { label:'文系の数学 重要事項完全習得編（ルート外）', tokens:['文系の数学','重要事項完全習得'] },
-  { label:'理系数学の良問プラチカ 数学III（ルート外）', tokens:['プラチカ','iii'] },
-  { label:'共通テスト 国語[現代文]の点数が面白いほど取れる本（ルート外）', tokens:['現代文','面白いほど'] },
-  { label:'共通テスト 古文・漢文の点数が面白いほど取れる本（ルート外）', tokens:['古文','漢文','面白いほど'] },
-  { label:'古文上達 読解と演習56（ルート外）', tokens:['古文上達'] },
-  { label:'漢文早覚え速答法（ルート外）', tokens:['漢文早覚え速答法'] },
-  { label:'時代と流れで覚える！用語（ルート外）', tokens:['時代と流れ'] },
-  { label:'世界史標準問題精講（ルート外）', tokens:['世界史','標準問題精講'] },
-  { label:'倫理、政治・経済標準問題精講（ルート外）', tokens:['倫理','政治経済','標準問題精講'] },
-  { label:'情報I 標準問題精講（ルート外）', tokens:['情報','標準問題精講'] },
+  // 期間表示4件
+  { label:'共通テスト対策【実践】英語長文（期間表示）', tokenSets:[['共通テスト対策実践','英語長文']] },
+  { label:'共通テスト対策【実践】歴史総合、日本史探究（期間表示）', tokenSets:[['共通テスト対策実践','日本史']] },
+  { label:'共通テスト対策【実践】倫理、政治・経済（期間表示）', tokenSets:[['共通テスト対策実践','倫理']] },
+  { label:'共通テスト対策【実践】情報I（期間表示）', tokenSets:[['共通テスト対策実践','情報']] },
+  { label:'共通テスト対策【実践】系（期間表示）', tokenSets:[['共通テスト対策実践']] },
+  // ルート外16件
+  { label:'基礎英文法問題精講（ルート外）', tokenSets:[['基礎英文法']], forbidden:['基礎英作文'] },
+  { label:'英単語ターゲット1900（ルート外）', tokenSets:[['ターゲット1900']] },
+  { label:'合格る計算 数学I・A・II・B（ルート外）', tokenSets:[['合格る計算','ia'],['うかる計算','ia'],['合格','計算','数学ia']] },
+  { label:'合格る計算 数学III（ルート外）', tokenSets:[['合格る計算','iii'],['うかる計算','iii'],['合格','計算','iii'],['合格る計算'],['うかる計算']] },
+  { label:'大学入試数学の基本事項完全習得編（ルート外）', tokenSets:[['基本事項完全習得']] },
+  { label:'文系の数学 重要事項完全習得編（ルート外）', tokenSets:[['文系の数学','重要事項'],['重要事項完全習得']] },
+  { label:'理系数学の良問プラチカ 数学III（ルート外）', tokenSets:[['プラチカ','iii'],['プラチカ','数学3']] },
+  { label:'共通テスト 国語[現代文]の点数が面白いほど取れる本（ルート外）', tokenSets:[['現代文','面白いほど'],['現代文','面白い']] },
+  { label:'共通テスト 古文・漢文の点数が面白いほど取れる本（ルート外）', tokenSets:[['古文','漢文','面白い']] },
+  { label:'古文上達 読解と演習56（ルート外）', tokenSets:[['古文上達']] },
+  { label:'漢文早覚え速答法（ルート外）', tokenSets:[['漢文早覚え']] },
+  { label:'時代と流れで覚える！日本史B用語（ルート外）', tokenSets:[['時代と流れ','日本史']] },
+  { label:'時代と流れで覚える！世界史B用語（ルート外）', tokenSets:[['時代と流れ','世界史'],['時代と流れ']] },
+  { label:'世界史標準問題精講（ルート外）', tokenSets:[['世界史','標準問題精講']] },
+  { label:'倫理、政治・経済標準問題精講（ルート外）', tokenSets:[['倫理','政治','経済','標準問題精講'],['倫理政経','標準問題精講']] },
+  { label:'情報I 標準問題精講（ルート外）', tokenSets:[['情報i','標準問題精講'],['情報','標準問題精講']] },
 ];
 
 function wrongMaterialReason(entry) {
   const n = normTitle(entry.material_title);
   const hit = WRONG_MATERIALS.find((w) =>
-    w.tokens.every((t) => n.includes(normTitle(t))));
+    !(w.forbidden ?? []).some((t) => n.includes(normTitle(t))) &&
+    (w.tokenSets ?? [w.tokens]).some((set) =>
+      set.every((t) => n.includes(normTitle(t)))));
   return hit ? hit.label : null;
 }
 
@@ -1577,7 +1591,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
   // 実行コード特定用バナー（ログで版を確認できるように）
-  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials+studying+cover+isbn+unshelf+routefix20261219 / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
+  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials+studying+cover+isbn+unshelf+routefix20261219+wrongfix20261219 / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
   let json, token = null, username = null;
   if (fixturePath) {
     json = JSON.parse(await readFile(fixturePath, 'utf8'));
