@@ -1,0 +1,35 @@
+name: studyplus-organize
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dry-run / test1 / apply'
+        type: choice
+        options: [dry-run, test1, apply]
+        default: dry-run
+      limit:
+        description: 'apply時の上限件数'
+        default: '95'
+jobs:
+  organize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Organize bookshelf
+        env:
+          STUDYPLUS_EMAIL: ${{ secrets.STUDYPLUS_EMAIL }}
+          STUDYPLUS_PASSWORD: ${{ secrets.STUDYPLUS_PASSWORD }}
+          STUDYPLUS_CONSUMER_KEY: ${{ secrets.STUDYPLUS_CONSUMER_KEY }}
+          STUDYPLUS_CONSUMER_SECRET: ${{ secrets.STUDYPLUS_CONSUMER_SECRET }}
+          MODE: ${{ inputs.mode }}
+          LIMIT: ${{ inputs.limit }}
+        run: |
+          case "$MODE" in
+            dry-run) node organize.mjs --dry-run --report ;;
+            test1)   node organize.mjs --apply --limit 1 --interval 2000 --report ;;
+            apply)   node organize.mjs --apply --limit "$LIMIT" --interval 2000 --report ;;
+          esac
