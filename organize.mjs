@@ -954,6 +954,8 @@ const ADD_ROUTE_MATERIALS = [
   { subject:'英語', name:'英文法ファイナル演習ポラリス1 標準編（黒ポラリス）', isbn:'9784046043726', keyword:'英文法ファイナル演習ポラリス1', required:['ファイナル演習ポラリス1'], forbidden:['ポラリス2','ポラリス3'] },
   // 日本史（Notion短縮名: 日本史標問。正式名称は「日本史標準問題精講 五訂版」、
   // ISBN 9784010345832。旧追加名「日本史B標準問題精講」はBが余分な誤り）
+  // 数学（東進講座。飛翔と同じくオリジナル教材として作成、2026-12-19 本人指示）
+  { subject:'数学', name:'数学の真髄', forceOriginal:true, keyword:'数学の真髄', required:['数学の真髄'], forbidden:[] },
   { subject:'日本史', name:'日本史標準問題精講', aliases:['日本史B標準問題精講'], isbn:'9784010345832', keyword:'日本史標準問題精講', required:['日本史','標準問題精講'], forbidden:['世界史'] },
 ];
 
@@ -1012,6 +1014,7 @@ async function planAdditions(entries, { token, fixture }) {
   for (const item of ADD_ROUTE_MATERIALS) {
     if (only && !item.name.includes(only)) continue;
     if (alreadyOnShelf(item, entries)) { plan.push({ item, kind: 'already' }); continue; }
+    if (item.forceOriginal) { plan.push({ item, via:'original-course', kind:'original', candidates:[] }); continue; }
     let judged = null;
     let via = 'title';
     if (item.isbn) {
@@ -1591,7 +1594,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
   // 実行コード特定用バナー（ログで版を確認できるように）
-  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials+studying+cover+isbn+unshelf+routefix20261219+wrongfix20261219 / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
+  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials+studying+cover+isbn+unshelf+routefix20261219+wrongfix20261219+shinzui20261219 / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
   let json, token = null, username = null;
   if (fixturePath) {
     json = JSON.parse(await readFile(fixturePath, 'utf8'));
