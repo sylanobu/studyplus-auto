@@ -20,8 +20,10 @@
 //     PUT /2/bookshelf_sequences {sequence, update_id, moved_material}
 //     PUT /2/bookshelf_sequences/category {category_ids}
 //
-// 認証情報は環境変数のみ（STUDYPLUS_EMAIL / STUDYPLUS_PASSWORD。
-// consumer key/secret も環境変数 / Secrets からのみ読む）。
+// 認証情報は環境変数のみ（STUDYPLUS_EMAIL / STUDYPLUS_PASSWORD）。
+// consumer key/secret は環境変数があればそれを使い、無ければ
+// 同じリポジトリの post.mjs に既にある公開バンドル定数を実行時に読み取る
+// （値をこのファイルに新たに書かない。Secrets登録は不要）。
 // トークンはメモリ内のみ、表示も保存もしない。
 //
 // 使い方:
@@ -38,10 +40,24 @@
 //   - 判定できない教材・動かさない指定の教材は報告のみ。
 //   - リクエスト間隔と件数上限あり。エラー（429含む）で即停止。
 import { readFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const API_BASE = 'https://api.studyplus.jp/2';
-const CONSUMER_KEY = process.env.STUDYPLUS_CONSUMER_KEY;
-const CONSUMER_SECRET = process.env.STUDYPLUS_CONSUMER_SECRET;
+
+// consumer key/secret: env優先。無ければ post.mjs の既存定数を読み取る。
+async function loadConsumer() {
+  let key = process.env.STUDYPLUS_CONSUMER_KEY;
+  let secret = process.env.STUDYPLUS_CONSUMER_SECRET;
+  if (key && secret) return { key, secret };
+  try {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const src = await readFile(join(here, 'post.mjs'), 'utf8');
+    key = key || src.match(/const CONSUMER_KEY\s*=\s*process\.env\.STUDYPLUS_CONSUMER_KEY\s*\|\|\s*'([^']+)'/)?.[1];
+    secret = secret || src.match(/const CONSUMER_SECRET\s*=\s*process\.env\.STUDYPLUS_CONSUMER_SECRET\s*\|\|\s*'([^']+)'/)?.[1];
+  } catch { /* fall through to missing check */ }
+  return { key, secret };
+}
 
 const FOLDERS = ['一橋・今やってる', '一橋・これから', '学校', '模試', 'スタサプ', '読書・その他'];
 
@@ -223,7 +239,10 @@ async function apiJson(method, path, { token, body } = {}) {
 }
 
 async function login() {
-  const missing = ['STUDYPLUS_EMAIL', 'STUDYPLUS_PASSWORD', 'STUDYPLUS_CONSUMER_KEY', 'STUDYPLUS_CONSUMER_SECRET'].filter((n) => !process.env[n]);
+  const missing = ['STUDYPLUS_EMAIL', 'STUDYPLUS_PASSWORD'].filter((n) => !process.env[n]);
+  const consumer = await loadConsumer();
+  if (!consumer.key) missing.push('STUDYPLUS_CONSUMER_KEY');
+  if (!consumer.secret) missing.push('STUDYPLUS_CONSUMER_SECRET');
   if (missing.length > 0) {
     console.error(`Missing environment variable(s): ${missing.join(', ')}`);
     console.error('Set them in the shell or as GitHub Actions secrets.');
@@ -232,8 +251,8 @@ async function login() {
   }
   const json = await apiJson('POST', 'client_auth', {
     body: {
-      consumer_key: CONSUMER_KEY,
-      consumer_secret: CONSUMER_SECRET,
+      consumer_key: consumer.key,
+      consumer_secret: consumer.secret,
       username: process.env.STUDYPLUS_EMAIL,
       password: process.env.STUDYPLUS_PASSWORD,
     },
