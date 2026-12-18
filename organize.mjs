@@ -946,7 +946,7 @@ const ADD_ROUTE_MATERIALS = [
   { subject:'英語', name:'関正生の英文解釈ポラリス1 標準編', isbn:'9784046062390', keyword:'関正生の英文解釈ポラリス1', required:['解釈ポラリス1'], forbidden:['ポラリス2','応用'] },
   { subject:'英語', name:'共通テスト 英語[リスニング]の点数が面白いほど取れる本', isbn:'9784046062444', keyword:'共通テスト 英語 リスニング 面白いほど', required:['リスニング','面白いほど'], forbidden:['リーディング'] },
   { subject:'英語', name:'基礎英作文問題精講', isbn:'9784010349656', keyword:'基礎英作文問題精講', required:['基礎英作文問題精講'], forbidden:[] },
-  { subject:'英語', name:'飛翔のための英文読解講義(応用)', keyword:'飛翔のための英文読解', required:['飛翔','英文読解'], forbidden:[] },
+  { subject:'英語', name:'飛翔のための英文読解講義(応用)', forceOriginal:true, keyword:'飛翔のための英文読解', required:['飛翔','英文読解'], forbidden:[] },
   { subject:'英語', name:'関正生の英文法ポラリス2 応用編', isbn:'9784046019271', keyword:'関正生の英文法ポラリス2', required:['文法ポラリス2'], forbidden:['ポラリス1','ポラリス3'] },
   { subject:'英語', name:'まる暗記ゼロのイディオムマスター', isbn:'9784777220793', keyword:'まる暗記ゼロのイディオムマスター', required:['イディオムマスター'], forbidden:[] },
   { subject:'英語', name:'アプリ『リスパス』', keyword:'リスパス', index:'itunes_app', required:['リスパス'], forbidden:[] },
@@ -957,6 +957,11 @@ const ADD_ROUTE_MATERIALS = [
   // 数学（東進講座。飛翔と同じくオリジナル教材として作成、2026-12-19 本人指示）
   { subject:'数学', name:'数学の真髄', forceOriginal:true, keyword:'数学の真髄', required:['数学の真髄'], forbidden:[] },
   { subject:'日本史', name:'日本史標準問題精講', aliases:['日本史B標準問題精講'], isbn:'9784010345832', keyword:'日本史標準問題精講', required:['日本史','標準問題精講'], forbidden:['世界史'] },
+  // 河野塾講座（2026-12-19 本人「東進と河野塾の講座は必要」）。
+  // 通史は本棚に「徹底基礎講座 日本史 通史」として既存のはず（既に本棚と判定）。
+  // 演習は未追加のためオリジナル教材として作成する。
+  { subject:'日本史', name:'河野塾ism 徹底基礎講座【日本史：通史】', forceOriginal:true, keyword:'徹底基礎講座 日本史 通史', required:['徹底基礎講座','通史'], forbidden:['演習'] },
+  { subject:'日本史', name:'河野塾ism 徹底基礎講座【日本史：演習】', forceOriginal:true, keyword:'徹底基礎講座 日本史 演習', required:['徹底基礎講座','演習'], forbidden:['通史'] },
 ];
 
 function alreadyOnShelf(item, entries) {
@@ -1086,9 +1091,11 @@ function printAdditionPlan(plan) {
   }
 }
 
-// ---- オリジナル教材の表紙画像（2026-12-19 本人「画像設定してくれ」） ----
+// ---- 表紙画像（2026-12-19 本人「画像設定してくれ」） ----
 // ルート内オリジナルのうち、表紙画像を確実に特定できた6件だけURLを持つ。
-// 飛翔は公開表紙が特定できず、無理に設定しない。
+// 講座（飛翔・真髄・河野塾通史/演習）は提供元ロゴ、リスパスは
+// App Storeアイコン（実行時にiTunes lookupで解決）を設定する
+// （2026-12-19 本人「東進と河野塾の講座は必要」「リスパスは画像だけ追加」）。
 // ルート外の間違い教材（削除対象）には表紙を設定しない（planCoversで除外）。
 // 既存教材（common）は表紙付きのはずなので対象外（有無の確認表示のみ）。
 const COVER_IMAGE_URLS = {
@@ -1109,24 +1116,55 @@ const COVER_IMAGE_URLS = {
     'https://7net.omni7.jp/dw/image/v2/BLHS_PRD/on/demandware.static/-/Sites-book-m-catalog/ja_JP/dw55cfc5b5/281205/1102699629.JPG?sw=1150',
 };
 
-function planCovers(entries) {
+// 講座・アプリの画像（タイトル部分一致で判定）
+const TOSHIN_LOGO_URL = 'https://imo2023.jp/img/imo2023/sponsors/tohshin.png';
+const KONO_LOGO_URL = 'https://konojyuku.com/media/img/common/logo2.png';
+// リスパス（App Store id6467176169）のアイコンは実行時に解決する
+const RISUPASU_ICON = 'itunes-icon:6467176169';
+
+function coverUrlFor(entry) {
   const byNorm = new Map(Object.entries(COVER_IMAGE_URLS).map(([t, u]) => [normTitle(t), u]));
-  const originals = entries.filter((e) => isOriginal(e) && !wrongMaterialReason(e));
-  const plan = originals.map((e) => {
+  const exact = byNorm.get(normTitle(entry.material_title));
+  if (exact) return exact;
+  const n = normTitle(entry.material_title);
+  if (n.includes(normTitle('リスパス'))) return RISUPASU_ICON;
+  if (n.includes(normTitle('飛翔')) || n.includes(normTitle('数学の真髄'))) return TOSHIN_LOGO_URL;
+  if (n.includes(normTitle('河野塾')) || n.includes(normTitle('徹底基礎講座'))) return KONO_LOGO_URL;
+  return null;
+}
+
+async function resolveCoverUrl(url) {
+  if (!url.startsWith('itunes-icon:')) return url;
+  const id = url.slice('itunes-icon:'.length);
+  const res = await fetch(`https://itunes.apple.com/lookup?id=${id}&country=JP`);
+  if (!res.ok) throw new Error(`iTunes lookup HTTP ${res.status}`);
+  const json = await res.json();
+  const art = json?.results?.[0]?.artworkUrl512 ?? json?.results?.[0]?.artworkUrl100;
+  if (!art) throw new Error('iTunes lookup にアイコンURLがありません');
+  return art;
+}
+
+function planCovers(entries) {
+  // オリジナル教材全部＋画像URLが特定できる既存教材（リスパス等）。
+  // 既に画像があるものは上書きしない。
+  const targets = entries.filter((e) =>
+    !wrongMaterialReason(e) && (isOriginal(e) || coverUrlFor(e)));
+  const plan = targets.map((e) => {
     const hasImage = Boolean(e.material_image_url || e.material_image_preset_name || e.cover_image_url);
-    const url = byNorm.get(normTitle(e.material_title)) ?? null;
+    const url = coverUrlFor(e);
     const kind = hasImage ? 'already' : url ? 'set' : 'no-url';
     return { entry: e, url, kind };
   });
+  const planned = new Set(plan.map((x) => x.entry.material_code));
   const commonNoImage = entries.filter((e) =>
-    !isOriginal(e) &&
+    !isOriginal(e) && !planned.has(e.material_code) &&
     !e.material_image_url && !e.material_image_preset_name && !e.cover_image_url);
   return { plan, commonNoImage };
 }
 
 function printCoverPlan({ plan, commonNoImage }) {
   const count = (k) => plan.filter((x) => x.kind === k).length;
-  console.log(`\n表紙画像計画（オリジナル教材 ${plan.length} 件）: 設定 ${count('set')} 件 / ` +
+  console.log(`\n表紙画像計画（対象 ${plan.length} 件）: 設定 ${count('set')} 件 / ` +
     `設定済み ${count('already')} 件 / 画像URLなしで設定しない ${count('no-url')} 件`);
   for (const x of plan) {
     if (x.kind === 'set') console.log(`  [表紙設定] ${x.entry.material_title} <= ${x.url}`);
@@ -1594,7 +1632,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
   // 実行コード特定用バナー（ログで版を確認できるように）
-  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials+studying+cover+isbn+unshelf+routefix20261219+wrongfix20261219+shinzui20261219 / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
+  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials+studying+cover+isbn+unshelf+routefix20261219+wrongfix20261219+shinzui20261219+courses20261219 / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
   let json, token = null, username = null;
   if (fixturePath) {
     json = JSON.parse(await readFile(fixturePath, 'utf8'));
@@ -1812,7 +1850,7 @@ async function main() {
   for (const x of coverBatch) {
     try {
       await apiUploadImage(`learning_materials/${x.entry.material_code}/update_image`,
-        { token, imageUrl: x.url });
+        { token, imageUrl: await resolveCoverUrl(x.url) });
       coversDone += 1;
       console.log(`  [表紙 ${coversDone}/${coverBatch.length}] ${x.entry.material_title}`);
     } catch (err) {
