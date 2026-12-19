@@ -67,7 +67,8 @@
 //   node organize.mjs --apply             # 実行（既定: 最大20件、間隔1.5秒）
 //   node organize.mjs --apply --limit 1 --only "LEAP"   # 1件だけテスト移動
 //   node organize.mjs --apply --limit 95 --interval 2000
-//   教材追加（ルート教材で本棚に無い30件 -> 受験）も同じ dry-run/apply で回る:
+//   教材追加（追加リスト39件: 既存13件＋教材ISBN表紙Excel統合の新規26件 -> 受験）
+//   も同じ dry-run/apply で回る。難関英作ハイ（候補・要確認）は対象外。
 //     dry-run: 検索だけ行い追加計画を表示（書き込みなし）
 //     apply  : 移動の後に追加を実行（--limit は移動+切り替え+追加の合計上限）
 //   スタンバイ（status=open）全部の学習中（in_progress）切り替えも同じ
@@ -943,45 +944,107 @@ function routeCheck(entries) {
 const ADD_ROUTE_MATERIALS = [
   // 英語（Notion短縮名: 解釈ポラ①/面白いL/基礎英作文/飛翔/文法ポラ②/
   // イディマス/リスパス/英作ハイ和文/黒ポラ①）
-  { subject:'英語', name:'関正生の英文解釈ポラリス1 標準編', isbn:'9784046062390', keyword:'関正生の英文解釈ポラリス1', required:['解釈ポラリス1'], forbidden:['ポラリス2','応用'] },
-  { subject:'英語', name:'共通テスト 英語[リスニング]の点数が面白いほど取れる本', isbn:'9784046062444', keyword:'共通テスト 英語 リスニング 面白いほど', required:['リスニング','面白いほど'], forbidden:['リーディング'] },
-  { subject:'英語', name:'基礎英作文問題精講', isbn:'9784010349656', keyword:'基礎英作文問題精講', required:['基礎英作文問題精講'], forbidden:[] },
+  { subject:'英語', name:'関正生の英文解釈ポラリス1 標準編', isbn:'9784046062390', keyword:'関正生の英文解釈ポラリス1', required:['解釈ポラリス1'], forbidden:['ポラリス2','応用'], coverUrl:"https://tshop.r10s.jp/book/cabinet/2390/9784046062390_1_2.jpg" },
+  { subject:'英語', name:'共通テスト 英語[リスニング]の点数が面白いほど取れる本', isbn:'9784046062444', keyword:'共通テスト 英語 リスニング 面白いほど', required:['リスニング','面白いほど'], forbidden:['リーディング'], coverUrl:"https://tshop.r10s.jp/book/cabinet/2444/9784046062444_1_2.jpg" },
+  { subject:'英語', name:'基礎英作文問題精講', isbn:'9784010349656', keyword:'基礎英作文問題精講', required:['基礎英作文問題精講'], forbidden:[], coverUrl:"https://tshop.r10s.jp/book/cabinet/9656/9784010349656_1_2.jpg" },
   { subject:'英語', name:'飛翔のための英文読解講義(応用)', forceOriginal:true, keyword:'飛翔のための英文読解', required:['飛翔','英文読解'], forbidden:[] },
-  { subject:'英語', name:'関正生の英文法ポラリス2 応用編', isbn:'9784046019271', keyword:'関正生の英文法ポラリス2', required:['文法ポラリス2'], forbidden:['ポラリス1','ポラリス3'] },
-  { subject:'英語', name:'まる暗記ゼロのイディオムマスター', isbn:'9784777220793', keyword:'まる暗記ゼロのイディオムマスター', required:['イディオムマスター'], forbidden:[] },
+  { subject:'英語', name:'関正生の英文法ポラリス2 応用編', isbn:'9784046019271', keyword:'関正生の英文法ポラリス2', required:['文法ポラリス2'], forbidden:['ポラリス1','ポラリス3'], coverUrl:"https://tshop.r10s.jp/book/cabinet/9271/9784046019271_1_23.jpg" },
+  { subject:'英語', name:'まる暗記ゼロのイディオムマスター', isbn:'9784777220793', keyword:'まる暗記ゼロのイディオムマスター', required:['イディオムマスター'], forbidden:[], coverUrl:"https://7net.omni7.jp/dw/image/v2/BLHS_PRD/on/demandware.static/-/Sites-book-m-catalog/ja_JP/dw27739cd7/281513/1107039503.jpg?sw=1150" },
   { subject:'英語', name:'アプリ『リスパス』', keyword:'リスパス', index:'itunes_app', required:['リスパス'], forbidden:[] },
-  { subject:'英語', name:'大学入試英作文ハイパートレーニング 和文英訳編', isbn:'9784342207785', keyword:'英作文ハイパートレーニング 和文英訳', required:['ハイパートレーニング','和文英訳'], forbidden:['自由英作文'] },
-  { subject:'英語', name:'英文法ファイナル演習ポラリス1 標準編（黒ポラリス）', isbn:'9784046043726', keyword:'英文法ファイナル演習ポラリス1', required:['ファイナル演習ポラリス1'], forbidden:['ポラリス2','ポラリス3'] },
+  { subject:'英語', name:'大学入試英作文ハイパートレーニング 和文英訳編', isbn:'9784342207785', keyword:'英作文ハイパートレーニング 和文英訳', required:['ハイパートレーニング','和文英訳'], forbidden:['自由英作文'], coverUrl:"https://tshop.r10s.jp/book/cabinet/7785/9784342207785_1_3.jpg" },
+  { subject:'英語', name:'英文法ファイナル演習ポラリス1 標準編（黒ポラリス）', isbn:'9784046043726', keyword:'英文法ファイナル演習ポラリス1', required:['ファイナル演習ポラリス1'], forbidden:['ポラリス2','ポラリス3'], coverUrl:"https://tshop.r10s.jp/book/cabinet/3726/9784046043726_1_23.jpg" },
   // 日本史（Notion短縮名: 日本史標問。正式名称は「日本史標準問題精講 五訂版」、
   // ISBN 9784010345832。旧追加名「日本史B標準問題精講」はBが余分な誤り）
   // 数学（東進講座。飛翔と同じくオリジナル教材として作成、2026-12-19 本人指示）
   { subject:'数学', name:'数学の真髄', forceOriginal:true, keyword:'数学の真髄', required:['数学の真髄'], forbidden:[] },
-  { subject:'日本史', name:'日本史標準問題精講', aliases:['日本史B標準問題精講'], isbn:'9784010345832', keyword:'日本史標準問題精講', required:['日本史','標準問題精講'], forbidden:['世界史'] },
+  { subject:'日本史', name:'日本史標準問題精講', aliases:['日本史B標準問題精講'], isbn:'9784010345832', keyword:'日本史標準問題精講', required:['日本史','標準問題精講'], forbidden:['世界史'], coverUrl:"https://7net.omni7.jp/dw/image/v2/BLHS_PRD/on/demandware.static/-/Sites-book-m-catalog/ja_JP/dw55cfc5b5/281205/1102699629.JPG?sw=1150" },
   // 河野塾講座（2026-12-19 本人「東進と河野塾の講座は必要」）。
   // 通史は本棚に「徹底基礎講座 日本史 通史」として既存のはず（既に本棚と判定）。
   // 演習は未追加のためオリジナル教材として作成する。
   { subject:'日本史', name:'河野塾ism 徹底基礎講座【日本史：通史】', forceOriginal:true, keyword:'徹底基礎講座 日本史 通史', required:['徹底基礎講座','通史'], forbidden:['演習'] },
   { subject:'日本史', name:'河野塾ism 徹底基礎講座【日本史：演習】', forceOriginal:true, keyword:'徹底基礎講座 日本史 演習', required:['徹底基礎講座','演習'], forbidden:['通史'] },
+  // ---- 教材ISBN表紙Excel 33件の統合（2026-12-19） ----
+  // 出典: 教材ISBN表紙_20261219.xlsx（正式名称・ISBN・表紙URL）。
+  // 33件中、既存リストと重複する6件（面白いL/基礎英作文/文法ポラ2/
+  // 英作ハイ和文/黒ポラ1/日本史標問）は上の既存項目のまま（表紙URLだけ補完）。
+  // 難関英作ハイ（候補・要確認）は追加対象に入れない（下の EXCLUDED 参照）。
+  // 残り26件を正式名称でここに追加。ISBN検索で既存教材、見つからなければ
+  // オリジナル作成＋表紙設定（coverUrl）。フォルダーは受験・学習中。
+  { subject:"英語", name:"大学入試 ぐんぐん読める英語長文〔STANDARD〕", isbn:"9784325248026", keyword:"ぐんぐん読める英語長文 STANDARD", requiredSets:[["ぐんぐん読める", "standard"], ["ぐんぐん読める", "スタンダード"]], forbidden:["basic", "advanced", "ぐんぐん伸びる"], coverUrl:"https://tshop.r10s.jp/book/cabinet/8026/9784325248026_1_2.jpg" },
+  { subject:"英語", name:"大学入試 ぐんぐん読める英語長文〔ADVANCED〕", isbn:"9784325248033", keyword:"ぐんぐん読める英語長文 ADVANCED", requiredSets:[["ぐんぐん読める", "advanced"], ["ぐんぐん読める", "アドバンスト"]], forbidden:["basic", "standard", "ぐんぐん伸びる"], coverUrl:"https://tshop.r10s.jp/book/cabinet/8033/9784325248033_1_3.jpg" },
+  { subject:"英語", name:"難関大英語長文講義の実況中継（2）国公立大学編", isbn:"9784875688051", keyword:"英語長文講義の実況中継 2", required:["長文講義の実況中継", "2"], forbidden:["実況中継1", "実況中継3"], coverUrl:"https://tshop.r10s.jp/book/cabinet/8051/9784875688051.jpg" },
+  { subject:"数学", name:"1対1対応の演習 数学I 三訂版", isbn:"9784887422636", keyword:"1対1対応の演習 数学I", required:["1対1対応の演習"], forbidden:[], coverUrl:"https://tshop.r10s.jp/book/cabinet/2636/9784887422636.jpg" },
+  { subject:"数学", name:"入試精選問題集 文系数学の良問プラチカ 数学I・A・II・B〈数列〉・C〈ベクトル〉 四訂版", isbn:"9784777227204", keyword:"文系数学の良問プラチカ", required:["文系数学の良問プラチカ"], forbidden:["理系"], coverUrl:"https://tshop.r10s.jp/book/cabinet/7204/9784777227204.jpg" },
+  { subject:"国語", name:"大学受験ムビスタ 八澤の良問特訓【1】 ベーシック古文", isbn:"9784053061720", keyword:"八澤の良問特訓 ベーシック古文", required:["ベーシック古文"], forbidden:["スタンダード"], aliases:["八澤の古文ベーシック", "古文ベーシック"], coverUrl:"https://tshop.r10s.jp/book/cabinet/1720/9784053061720.jpg" },
+  { subject:"国語", name:"大学受験ムビスタ 八澤の良問特訓【2】 スタンダード古文", isbn:"9784053061737", keyword:"八澤の良問特訓 スタンダード古文", required:["スタンダード古文"], forbidden:["ベーシック"], aliases:["八澤の古文スタンダード", "古文スタンダード"], coverUrl:"https://tshop.r10s.jp/book/cabinet/1737/9784053061737.jpg" },
+  { subject:"国語", name:"現代文読解力の開発講座〈新装版〉", isbn:"9784796114325", keyword:"現代文読解力の開発講座", required:["読解力の開発講座"], forbidden:[], coverUrl:"https://tshop.r10s.jp/book/cabinet/4325/9784796114325.jpg" },
+  { subject:"国語", name:"入試現代文へのアクセス 発展編 改訂版", isbn:"9784777213597", keyword:"入試現代文へのアクセス 発展編", requiredSets:[["アクセス", "発展編"], ["アクセス", "応用編"]], forbidden:["基本編", "完成編"], aliases:["入試現代文へのアクセス 応用編"], coverUrl:"https://tshop.r10s.jp/book/cabinet/3597/9784777213597.jpg" },
+  { subject:"国語", name:"大学受験ムビスタ 岡本のたった3時間で漢文句法", isbn:"9784053057105", keyword:"岡本のたった3時間で漢文句法", required:["漢文句法"], forbidden:[], coverUrl:"https://tshop.r10s.jp/book/cabinet/7105/9784053057105.jpg" },
+  { subject:"国語", name:"ステップアップノート30 古典文法基礎ドリル 四訂版", isbn:"9784777228720", keyword:"ステップアップノート30 古典文法基礎ドリル", requiredSets:[["ステップアップノート30"], ["古文文法基礎ドリル"], ["古典文法基礎ドリル"]], forbidden:["ステップアップノート10", "漢文"], coverUrl:"https://tshop.r10s.jp/book/cabinet/8720/9784777228720.jpg" },
+  { subject:"国語", name:"ステップアップノート10 漢文句形ドリルと演習", isbn:"9784877255770", keyword:"ステップアップノート10 漢文句形ドリル", requiredSets:[["ステップアップノート10"], ["漢文句形ドリル"]], forbidden:["ステップアップノート30"], coverUrl:"https://tshop.r10s.jp/book/cabinet/5770/9784877255770.jpg" },
+  { subject:"国語", name:"大学入試 全レベル問題集 古文4 私大上位・私大最難関・国公立大レベル 改訂版", isbn:"9784010353592", keyword:"全レベル問題集 古文4", required:["全レベル問題集", "古文4"], forbidden:["古文1", "古文2", "古文3", "古文5", "古文6"], coverUrl:"https://tshop.r10s.jp/book/cabinet/3592/9784010353592.jpg" },
+  { subject:"国語", name:"入試現代文へのアクセス 完成編", isbn:"9784777213603", keyword:"入試現代文へのアクセス 完成編", required:["アクセス", "完成編"], forbidden:["基本編", "発展編", "応用編"], coverUrl:"https://tshop.r10s.jp/book/cabinet/3603/9784777213603.jpg" },
+  { subject:"国語", name:"近代文語文問題演習", isbn:"9784796114264", keyword:"近代文語文問題演習", required:["近代文語文"], forbidden:[], coverUrl:"https://tshop.r10s.jp/book/cabinet/4264/9784796114264.jpg" },
+  { subject:"日本史", name:"実力をつける日本史100題 改訂第3版", isbn:"9784860669249", keyword:"実力をつける日本史100題", required:["日本史100題"], forbidden:[], aliases:["実戦日本史100題"], coverUrl:"https://tshop.r10s.jp/book/cabinet/9249/9784860669249.jpg" },
+  { subject:"日本史", name:"日本史の論点 論述力を鍛えるトピック60（駿台文庫）", isbn:"9784796118286", keyword:"日本史の論点", required:["日本史の論点"], forbidden:[], coverUrl:"https://tshop.r10s.jp/book/cabinet/8286/9784796118286.jpg" },
+  { subject:"政治・経済", name:"蔭山の共通テスト政治・経済 改訂版", isbn:"9784053059772", keyword:"蔭山の共通テスト 政治・経済", required:["蔭山", "政治"], forbidden:["倫理"], coverUrl:"https://tshop.r10s.jp/book/cabinet/9772/9784053059772_1_5.jpg" },
+  { subject:"政治・経済", name:"共通テスト 公共、政治・経済 集中講義 五訂版", isbn:"9784010352861", keyword:"共通テスト 政治・経済 集中講義", requiredSets:[["政治経済集中講義"], ["政治", "集中講義"]], forbidden:["倫理"], coverUrl:"https://7net.omni7.jp/dw/image/v2/BLHS_PRD/on/demandware.static/-/Sites-book-m-catalog/ja_JP/dw4dd8adb9/281524/1107495498.jpg?sw=1150" },
+  { subject:"情報", name:"藤原進之介の ゼロから始める情報I", isbn:"9784046055637", keyword:"ゼロから始める情報I", required:["ゼロから始める情報"], forbidden:[], coverUrl:"https://tshop.r10s.jp/book/cabinet/5637/9784046055637_1_27.jpg" },
+  { subject:"情報", name:"マーク式基礎問題集 情報I", isbn:"9784777227358", keyword:"マーク式基礎問題集 情報I", required:["マーク式基礎問題集", "情報"], forbidden:[], coverUrl:"https://image.yodobashi.com/product/100/000/009/003/818/590/100000009003818590_10204_002.jpg" },
+  { subject:"情報", name:"小船幹生の共通テスト情報Ⅰ プログラミング集中攻略", isbn:"9784010355176", keyword:"プログラミング集中攻略", required:["プログラミング集中攻略"], forbidden:[], coverUrl:"https://shop.r10s.jp/book/cabinet/5176/9784010355176_1_2.jpg" },
+  { subject:"副教科", name:"きめる！共通テスト 化学基礎 改訂版", isbn:"9784053057525", keyword:"きめる 共通テスト 化学基礎", required:["きめる", "化学基礎"], forbidden:["物理基礎"], coverUrl:"https://tshop.r10s.jp/book/cabinet/7525/9784053057525_1_5.jpg" },
+  { subject:"副教科", name:"きめる！共通テスト 物理基礎 改訂版", isbn:"9784053058133", keyword:"きめる 共通テスト 物理基礎", required:["きめる", "物理基礎"], forbidden:["化学基礎"], coverUrl:"https://tshop.r10s.jp/book/cabinet/8133/9784053058133_1_5.jpg" },
+  { subject:"副教科", name:"短期攻略 大学入学共通テスト 化学基礎〈改訂版〉", isbn:"9784796123976", keyword:"短期攻略 共通テスト 化学基礎", required:["短期攻略", "化学基礎"], forbidden:["物理基礎"], coverUrl:"https://image.yodobashi.com/product/100/000/009/003/988/419/100000009003988419_10204.jpg" },
+  { subject:"副教科", name:"短期攻略 大学入学共通テスト 物理基礎", isbn:"9784796123426", keyword:"短期攻略 共通テスト 物理基礎", required:["短期攻略", "物理基礎"], forbidden:["化学基礎"], coverUrl:"https://tshop.r10s.jp/book/cabinet/3426/9784796123426.jpg" },
 ];
+
+// 追加対象から外す教材（計画表示で明示する）
+const EXCLUDED_ADD_MATERIALS = [
+  { subject:'英語', name:'難関大選抜 英作文ハイパートレーニング', isbn:'9784342207792',
+    reason:'候補・要確認（Excel備考: 書籍未確認）のため追加しない' },
+];
+
+// 判別トークン照合。required（全て含む）か requiredSets（いずれか1組を全て含む）。
+function matchesRequired(item, norm) {
+  const sets = item.requiredSets ?? [item.required ?? []];
+  return sets.some((set) => set.every((k) => norm.includes(normTitle(k))));
+}
+function requiredHitCount(item, norm) {
+  const sets = item.requiredSets ?? [item.required ?? []];
+  return Math.max(...sets.map((set) =>
+    set.filter((k) => norm.includes(normTitle(k))).length));
+}
 
 function alreadyOnShelf(item, entries) {
   const shelfNorms = entries.map((e) => normTitle(e.material_title));
   const nameNorm = normTitle(item.name);
   if (shelfNorms.some((n) => n === nameNorm)) return true;
+  // 別名（旧名・短縮名）を含む本棚教材があれば既存とみなす
+  if ((item.aliases ?? []).some((a) =>
+    shelfNorms.some((n) => n.includes(normTitle(a))))) return true;
   // 判別トークンを全て含み、除外トークンを含まない本棚教材があれば既存とみなす
   return shelfNorms.some((n) =>
-    item.required.every((k) => n.includes(normTitle(k))) &&
+    matchesRequired(item, n) &&
     !item.forbidden.some((k) => n.includes(normTitle(k))));
 }
 
-function judgeCandidates(item, candidates, shelfCodes) {
+function judgeCandidates(item, candidates, shelfCodes, { isbnSearch = false } = {}) {
+  // ISBN検索で候補が1件だけなら、書名表記が判別トークンとずれていても
+  // その教材とみなす（ISBNは一意。除外トークンに当たる場合だけ除く）。
+  if (isbnSearch && candidates.length === 1) {
+    const n = normTitle(candidates[0].material_title);
+    if (!item.forbidden.some((k) => n.includes(normTitle(k)))) {
+      return shelfCodes.has(candidates[0].material_code)
+        ? { kind: 'already', candidates }
+        : { kind: 'common', candidate: candidates[0] };
+    }
+  }
   const pass = [], plausible = [];
   for (const c of candidates) {
     const n = normTitle(c.material_title);
     if (item.forbidden.some((k) => n.includes(normTitle(k)))) continue;
-    const hit = item.required.filter((k) => n.includes(normTitle(k))).length;
-    if (hit === item.required.length) pass.push(c);
-    else if (hit > 0) plausible.push(c);
+    if (matchesRequired(item, n)) pass.push(c);
+    else if (requiredHitCount(item, n) > 0) plausible.push(c);
   }
   const fresh = pass.filter((c) => !shelfCodes.has(c.material_code));
   if (pass.length > 0 && fresh.length === 0) return { kind: 'already', candidates: pass };
@@ -1024,7 +1087,7 @@ async function planAdditions(entries, { token, fixture }) {
     let via = 'title';
     if (item.isbn) {
       const candidates = await searchMaterials(item, item.isbn, { token, fixture });
-      judged = judgeCandidates(item, candidates, shelfCodes);
+      judged = judgeCandidates(item, candidates, shelfCodes, { isbnSearch: true });
       via = 'isbn';
       if (judged.kind === 'original') judged = null; // ISBNで見つからなければ書名検索へ
     }
@@ -1054,7 +1117,7 @@ async function planReplacements(entries, { token, fixture }) {
         .some((n) => normTitle(e.material_title) === normTitle(n)));
     if (!original) continue;
     const candidates = await searchMaterials(item, item.isbn, { token, fixture });
-    const judged = judgeCandidates(item, candidates, shelfCodes);
+    const judged = judgeCandidates(item, candidates, shelfCodes, { isbnSearch: true });
     plan.push({ item, original, ...judged });
   }
   return plan;
@@ -1085,9 +1148,12 @@ function printAdditionPlan(plan) {
     `オリジナル作成 ${count('original')} 件 / 曖昧で追加しない ${count('ambiguous')} 件 / 既に本棚 ${count('already')} 件`);
   for (const x of plan) {
     if (x.kind === 'common') console.log(`  [追加:既存${x.via === 'isbn' ? `:ISBN ${x.item.isbn}` : x.via === 'title-fallback' ? ':ISBNで見つからず書名検索' : ''}] [${x.item.subject}] ${x.item.name} <= ${x.candidate.material_title}`);
-    else if (x.kind === 'original') console.log(`  [追加:オリジナル] [${x.item.subject}] ${x.item.name}（検索候補なし）`);
+    else if (x.kind === 'original') console.log(`  [追加:オリジナル${coverUrlForItem(x.item) ? '+表紙設定' : ''}] [${x.item.subject}] ${x.item.name}（検索候補なし）`);
     else if (x.kind === 'ambiguous') console.log(`  [追加しない:曖昧] [${x.item.subject}] ${x.item.name} 候補: ${x.candidates.map((c) => c.material_title).join(' / ')}`);
     else console.log(`  [既に本棚] [${x.item.subject}] ${x.item.name}`);
+  }
+  for (const x of EXCLUDED_ADD_MATERIALS) {
+    console.log(`  [追加対象外] [${x.subject}] ${x.name}（ISBN ${x.isbn}）: ${x.reason}`);
   }
 }
 
@@ -1123,11 +1189,29 @@ const KONO_LOGO_URL = 'https://konojyuku.com/media/img/common/logo2.png';
 // リスパス（App Store id6467176169）のアイコンは実行時に解決する
 const RISUPASU_ICON = 'itunes-icon:6467176169';
 
+// 追加項目の表紙URL（coverUrl、無ければ講座ロゴ）
+function coverUrlForItem(item) {
+  if (item.coverUrl) return item.coverUrl;
+  const n = normTitle(item.name);
+  if (n.includes(normTitle('飛翔')) || n.includes(normTitle('数学の真髄'))) return TOSHIN_LOGO_URL;
+  if (n.includes(normTitle('河野塾')) || n.includes(normTitle('徹底基礎講座'))) return KONO_LOGO_URL;
+  return null;
+}
+
 function coverUrlFor(entry) {
   const byNorm = new Map(Object.entries(COVER_IMAGE_URLS).map(([t, u]) => [normTitle(t), u]));
   const exact = byNorm.get(normTitle(entry.material_title));
   if (exact) return exact;
   const n = normTitle(entry.material_title);
+  // 追加リストの正式名称・別名と一致するオリジナルには、その表紙URLを当てる
+  const byName = ADD_ROUTE_MATERIALS.find((item) => coverUrlForItem(item) &&
+    [item.name, ...(item.aliases ?? [])].some((t) => normTitle(t) === n));
+  if (byName) return coverUrlForItem(byName);
+  // 判別トークンで一意に決まる場合だけ当てる（巻・編の取り違え防止）
+  const byTokens = ADD_ROUTE_MATERIALS.filter((item) => coverUrlForItem(item) &&
+    matchesRequired(item, n) &&
+    !item.forbidden.some((k) => n.includes(normTitle(k))));
+  if (byTokens.length === 1) return coverUrlForItem(byTokens[0]);
   if (n.includes(normTitle('飛翔')) || n.includes(normTitle('数学の真髄'))) return TOSHIN_LOGO_URL;
   if (n.includes(normTitle('河野塾')) || n.includes(normTitle('徹底基礎講座'))) return KONO_LOGO_URL;
   return null;
@@ -1202,7 +1286,7 @@ const WRONG_MATERIALS = [
   { label:'合格る計算 数学III（ルート外）', tokenSets:[['合格る計算','iii'],['うかる計算','iii'],['合格','計算','iii'],['合格る計算'],['うかる計算']] },
   { label:'大学入試数学の基本事項完全習得編（ルート外）', tokenSets:[['基本事項完全習得']] },
   { label:'文系の数学 重要事項完全習得編（ルート外）', tokenSets:[['文系の数学','重要事項'],['重要事項完全習得']] },
-  { label:'理系数学の良問プラチカ 数学III（ルート外）', tokenSets:[['プラチカ','iii'],['プラチカ','数学3']] },
+  { label:'理系数学の良問プラチカ 数学III（ルート外）', tokenSets:[['プラチカ数学iii'],['プラチカ','数学3'],['理系数学の良問プラチカ']], forbidden:['文系'] },
   { label:'共通テスト 国語[現代文]の点数が面白いほど取れる本（ルート外）', tokenSets:[['現代文','面白いほど'],['現代文','面白い']] },
   { label:'共通テスト 古文・漢文の点数が面白いほど取れる本（ルート外）', tokenSets:[['古文','漢文','面白い']] },
   { label:'古文上達 読解と演習56（ルート外）', tokenSets:[['古文上達']] },
@@ -1635,7 +1719,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
   // 実行コード特定用バナー（ログで版を確認できるように）
-  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials+studying+cover+isbn+unshelf+routefix20261219+wrongfix20261219+shinzui20261219+courses20261219+coverfix20261219 / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
+  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials+studying+cover+isbn+unshelf+routefix20261219+wrongfix20261219+shinzui20261219+courses20261219+coverfix20261219+isbn33-20261219 / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
   let json, token = null, username = null;
   if (fixturePath) {
     json = JSON.parse(await readFile(fixturePath, 'utf8'));
@@ -1836,6 +1920,21 @@ async function main() {
       };
       if (runtimeType === 'original') body.material_title = title;
       await apiJson('POST', 'bookshelf_entries/shelf', { token, body });
+      // オリジナル作成分は表紙もその場で設定する（次回実行待ちにしない）。
+      // 失敗しても追加自体は完了として次へ進む（429だけ停止）。
+      // 失敗分は次回実行の表紙計画で再試行される。
+      const coverUrl = x.kind === 'original' ? coverUrlForItem(x.item) : null;
+      if (coverUrl) {
+        await sleep(intervalMs);
+        try {
+          await apiUploadImage(`learning_materials/${code}/update_image`,
+            { token, imageUrl: await resolveCoverUrl(coverUrl) });
+          console.log(`  [表紙設定] ${x.item.name}`);
+        } catch (err) {
+          if (err.status === 429) throw err;
+          console.error(`警告: ${x.item.name} の表紙設定に失敗（追加は完了、次回再試行）。${err.message}`);
+        }
+      }
     } catch (err) {
       console.error(`停止: ${x.item.name} の追加でエラー。${err.message}`);
       console.error(`追加完了 ${added} 件 / 残り追加計画 ${addBatch.length - added} 件。再実行時は既に本棚にある分は自動で飛ばします。`);
@@ -1942,7 +2041,7 @@ async function main() {
   if (addBatch.length > 0) {
     const afterTitles = after.map((e) => normTitle(e.material_title));
     const addConfirmed = addBatch.filter((x) =>
-      afterTitles.some((n) => x.item.required.every((k) => n.includes(normTitle(k))))).length;
+      afterTitles.some((n) => matchesRequired(x.item, n))).length;
     console.log(`教材追加の反映確認 ${addConfirmed}/${addBatch.length} 件。`);
   }
   if (coverBatch.length > 0) {
