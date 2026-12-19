@@ -1071,7 +1071,8 @@ function judgeCandidates(item, candidates, shelfCodes, { isbnSearch = false } = 
   // 候補0件扱いになって書名検索フォールバック／オリジナル作成に回る。
   if (isbnSearch && candidates.length === 1) {
     const n = normTitle(candidates[0].material_title);
-    if (!item.forbidden.some((k) => n.includes(normTitle(k))) &&
+    if (!WRONG_MATERIAL_CODES.has(candidates[0].material_code) &&
+        !item.forbidden.some((k) => n.includes(normTitle(k))) &&
         requiredHitCount(item, n) > 0) {
       return shelfCodes.has(candidates[0].material_code)
         ? { kind: 'already', candidates }
@@ -1080,6 +1081,7 @@ function judgeCandidates(item, candidates, shelfCodes, { isbnSearch = false } = 
   }
   const pass = [], plausible = [];
   for (const c of candidates) {
+    if (WRONG_MATERIAL_CODES.has(c.material_code)) continue;
     const n = normTitle(c.material_title);
     if (item.forbidden.some((k) => n.includes(normTitle(k)))) continue;
     if (matchesRequired(item, n)) pass.push(c);
@@ -1314,6 +1316,11 @@ function printCoverPlan({ plan, commonNoImage }) {
 // 削除計画が共テ対策4件だけになったため、表記ゆれの代替トークンも持つ）。
 // tokenSets: いずれか1組の全トークンを正規化タイトルが含めば一致。
 // forbidden: 含んだら除外（似たルート教材を守る）。
+// 実本棚で確認済みの誤教材 material_code（タイトル表記が変わっても削除対象にする。
+// 2026-12-19 dry-run #27で追加0・削除0だったため、タイトル照合だけに頼らない）
+const WRONG_MATERIAL_CODES = new Set([
+  '1b58e3a1-cd8d-4495-9fb0-7a1f48fbfb7f', // 大学入試 英語記述問題の最難関レベルを攻略する！
+]);
 const WRONG_MATERIALS = [
   // 期間表示4件
   { label:'共通テスト対策【実践】英語長文（期間表示）', tokenSets:[['共通テスト対策実践','英語長文']] },
@@ -1344,6 +1351,9 @@ const WRONG_MATERIALS = [
 ];
 
 function wrongMaterialReason(entry) {
+  if (WRONG_MATERIAL_CODES.has(entry.material_code)) {
+    return '大学入試 英語記述問題の最難関レベルを攻略する！（英記述の誤追加・material_code一致）';
+  }
   const n = normTitle(entry.material_title);
   const hit = WRONG_MATERIALS.find((w) =>
     !(w.forbidden ?? []).some((t) => n.includes(normTitle(t))) &&
@@ -1764,7 +1774,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
   // 実行コード特定用バナー（ログで版を確認できるように）
-  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials+studying+cover+isbn+unshelf+routefix20261219+wrongfix20261219+shinzui20261219+courses20261219+coverfix20261219+isbn33-20261219+nankan20261219+eikijutsu20261219+passlabo20261219+eikijutsufix20261219+eikijutsufix2-20261219 / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
+  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials+studying+cover+isbn+unshelf+routefix20261219+wrongfix20261219+shinzui20261219+courses20261219+coverfix20261219+isbn33-20261219+nankan20261219+eikijutsu20261219+passlabo20261219+eikijutsufix20261219+eikijutsufix2-20261219+eikijutsufix3-20261219 / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
   let json, token = null, username = null;
   if (fixturePath) {
     json = JSON.parse(await readFile(fixturePath, 'utf8'));
