@@ -1014,7 +1014,7 @@ const ADD_ROUTE_MATERIALS = [
   // 最難関レベルを攻略する！」を無条件採用してしまったため、
   // 判別トークンを強め（英語長文プラス＋記述式トレーニング）、
   // 誤教材名を forbidden に明示。誤教材は WRONG_MATERIALS で削除対象。
-  { subject:"英語", name:"大学入試 英語長文プラス 記述式トレーニング問題集", isbn:"9784010349700", keyword:"英語長文プラス 記述式トレーニング問題集", requiredSets:[["英語長文プラス", "記述式トレーニング"], ["記述式トレーニング問題集"]], forbidden:["速読トレーニング", "頻出テーマ", "英語記述問題", "最難関レベルを攻略"], aliases:["記述式演習", "英記述"], coverUrl:"https://tshop.r10s.jp/book/cabinet/9700/9784010349700_1_62.jpg" },
+  { subject:"英語", name:"大学入試 英語長文プラス 記述式トレーニング問題集", isbn:"9784010349700", keyword:"英語長文プラス 記述式トレーニング問題集", requiredSets:[["英語長文プラス", "記述式トレーニング"], ["記述式トレーニング問題集"]], forbidden:["速読トレーニング", "頻出テーマ", "英語記述問題", "最難関レベルを攻略"], aliases:["記述式演習"], originalIfNoExact:true, coverUrl:"https://tshop.r10s.jp/book/cabinet/9700/9784010349700_1_62.jpg" },
   // PASSLABO古文常識動画（YouTube、2026-12-19 本人「教材は必要じゃない？パスラボだよね」）。
   // 書籍ではないため forceOriginal でオリジナル教材として作成、受験・学習中。
   // 活動名「古文常識動画」の記録はこの教材の material_code に紐付ける。
@@ -1047,12 +1047,16 @@ function requiredHitCount(item, norm) {
 }
 
 function alreadyOnShelf(item, entries) {
-  const shelfNorms = entries.map((e) => normTitle(e.material_title));
+  // 削除対象の間違い教材は「既に本棚」に数えない（2026-12-19 dry-run #26で
+  // 英記述の誤教材が本棚にあるため正しい教材の追加計画が出なかった対策）。
+  const shelfNorms = entries.filter((e) => !wrongMaterialReason(e))
+    .map((e) => normTitle(e.material_title));
   const nameNorm = normTitle(item.name);
   if (shelfNorms.some((n) => n === nameNorm)) return true;
-  // 別名（旧名・短縮名）を含む本棚教材があれば既存とみなす
+  // 別名（旧名・短縮名）は完全一致の時だけ既存とみなす
+  // （短い別名の部分一致で別教材を既存扱いしないため）。
   if ((item.aliases ?? []).some((a) =>
-    shelfNorms.some((n) => n.includes(normTitle(a))))) return true;
+    shelfNorms.some((n) => n === normTitle(a)))) return true;
   // 判別トークンを全て含み、除外トークンを含まない本棚教材があれば既存とみなす
   return shelfNorms.some((n) =>
     matchesRequired(item, n) &&
@@ -1090,7 +1094,10 @@ function judgeCandidates(item, candidates, shelfCodes, { isbnSearch = false } = 
     if (exact.length === 1) return { kind: 'common', candidate: exact[0] };
     return { kind: 'ambiguous', candidates: fresh };
   }
-  if (plausible.length > 0) return { kind: 'ambiguous', candidates: plausible };
+  // originalIfNoExact: 判別トークンを全て満たす候補が無ければ、
+  // 部分一致候補で曖昧止まりにせずオリジナル作成に回す（英記述。
+  // ISBN/書名検索が別教材しか返さないことが確認済みのため）。
+  if (plausible.length > 0 && !item.originalIfNoExact) return { kind: 'ambiguous', candidates: plausible };
   return { kind: 'original', candidates: [] };
 }
 
@@ -1333,7 +1340,7 @@ const WRONG_MATERIALS = [
   { label:'情報I 標準問題精講（ルート外）', tokenSets:[['情報i','標準問題精講'],['情報','標準問題精講']] },
   // 英記述の誤追加（2026-12-19 apply #25）。正しい教材は
   // 「大学入試 英語長文プラス 記述式トレーニング問題集」で別物。
-  { label:'大学入試 英語記述問題の最難関レベルを攻略する！（英記述の誤追加）', tokenSets:[['英語記述問題','最難関レベルを攻略']], forbidden:['記述式トレーニング','英語長文プラス'] },
+  { label:'大学入試 英語記述問題の最難関レベルを攻略する！（英記述の誤追加）', tokenSets:[['英語記述問題','最難関レベルを攻略'],['英語記述問題'],['最難関レベルを攻略']], forbidden:['記述式トレーニング','英語長文プラス'] },
 ];
 
 function wrongMaterialReason(entry) {
@@ -1757,7 +1764,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
   // 実行コード特定用バナー（ログで版を確認できるように）
-  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials+studying+cover+isbn+unshelf+routefix20261219+wrongfix20261219+shinzui20261219+courses20261219+coverfix20261219+isbn33-20261219+nankan20261219+eikijutsu20261219+passlabo20261219+eikijutsufix20261219 / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
+  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials+studying+cover+isbn+unshelf+routefix20261219+wrongfix20261219+shinzui20261219+courses20261219+coverfix20261219+isbn33-20261219+nankan20261219+eikijutsu20261219+passlabo20261219+eikijutsufix20261219+eikijutsufix2-20261219 / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
   let json, token = null, username = null;
   if (fixturePath) {
     json = JSON.parse(await readFile(fixturePath, 'utf8'));
