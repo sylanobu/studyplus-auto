@@ -1014,7 +1014,7 @@ const ADD_ROUTE_MATERIALS = [
   // PASSLABO古文常識動画（YouTube、2026-12-19 本人「教材は必要じゃない？パスラボだよね」）。
   // 書籍ではないため forceOriginal でオリジナル教材として作成、受験・学習中。
   // 活動名「古文常識動画」の記録はこの教材の material_code に紐付ける。
-  { subject:"国語", name:"PASSLABO 古文常識動画", forceOriginal:true, keyword:"PASSLABO 古文常識", required:["passlabo"], forbidden:[], aliases:["古文常識動画"] },
+  { subject:"国語", name:"PASSLABO 古文常識動画", forceOriginal:true, keyword:"PASSLABO 古文常識", required:["passlabo"], forbidden:[], aliases:["古文常識動画"], coverUrl:"https://i.ytimg.com/vi/NSJbOTR84WU/hqdefault.jpg" },
 ];
 
 // 活動名 -> 紐付け教材（2026-12-19 本人確認）。記録投稿・Studyplusコード入力では
