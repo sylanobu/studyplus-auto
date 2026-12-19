@@ -1102,13 +1102,13 @@ const COVER_IMAGE_URLS = {
   'まる暗記ゼロのイディオムマスター':
     'https://7net.omni7.jp/dw/image/v2/BLHS_PRD/on/demandware.static/-/Sites-book-m-catalog/ja_JP/dw27739cd7/281513/1107039503.jpg?sw=1150',
   '関正生の英文解釈ポラリス1 標準編':
-    'https://media-cdn.kadokawa.co.jp/ijwyneak/1je3qltend/9784046062390.jpg',
+    'https://tshop.r10s.jp/book/cabinet/2390/9784046062390_1_2.jpg', // KADOKAWA CDNは403のため楽天ブックス画像
   '大学入試英作文ハイパートレーニング 和文英訳編':
     'https://tshop.r10s.jp/book/cabinet/7785/9784342207785_1_3.jpg',
   '基礎英作文問題精講':
     'https://tshop.r10s.jp/book/cabinet/9656/9784010349656_1_2.jpg',
   '共通テスト 英語[リスニング]の点数が面白いほど取れる本':
-    'https://media-cdn.kadokawa.co.jp/ijwyneak/1je3qltend/9784046062444.jpg',
+    'https://tshop.r10s.jp/book/cabinet/2444/9784046062444_1_2.jpg', // 同上
   '日本史標準問題精講':
     'https://7net.omni7.jp/dw/image/v2/BLHS_PRD/on/demandware.static/-/Sites-book-m-catalog/ja_JP/dw55cfc5b5/281205/1102699629.JPG?sw=1150',
   // 旧追加名（Bが余分）で作られたオリジナルにも同じ表紙を当てる
@@ -1117,7 +1117,8 @@ const COVER_IMAGE_URLS = {
 };
 
 // 講座・アプリの画像（タイトル部分一致で判定）
-const TOSHIN_LOGO_URL = 'https://imo2023.jp/img/imo2023/sponsors/tohshin.png';
+// imo2023.jp は fetch timeout のため Wikimedia の東進ロゴに変更（2026-12-19確認200）
+const TOSHIN_LOGO_URL = 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/68/Toshin%E3%83%AD%E3%82%B4.jpg/250px-Toshin%E3%83%AD%E3%82%B4.jpg';
 const KONO_LOGO_URL = 'https://konojyuku.com/media/img/common/logo2.png';
 // リスパス（App Store id6467176169）のアイコンは実行時に解決する
 const RISUPASU_ICON = 'itunes-icon:6467176169';
@@ -1127,7 +1128,6 @@ function coverUrlFor(entry) {
   const exact = byNorm.get(normTitle(entry.material_title));
   if (exact) return exact;
   const n = normTitle(entry.material_title);
-  if (n.includes(normTitle('リスパス'))) return RISUPASU_ICON;
   if (n.includes(normTitle('飛翔')) || n.includes(normTitle('数学の真髄'))) return TOSHIN_LOGO_URL;
   if (n.includes(normTitle('河野塾')) || n.includes(normTitle('徹底基礎講座'))) return KONO_LOGO_URL;
   return null;
@@ -1145,10 +1145,11 @@ async function resolveCoverUrl(url) {
 }
 
 function planCovers(entries) {
-  // オリジナル教材全部＋画像URLが特定できる既存教材（リスパス等）。
-  // 既に画像があるものは上書きしない。
+  // オリジナル教材のみ。既存教材（common、リスパス含む）は
+  // update_image が403で画像変更不可のため対象外（2026-12-19実測）。
+  // 真髄・河野塾演習は追加された次回実行でここに入り、ロゴが設定される。
   const targets = entries.filter((e) =>
-    !wrongMaterialReason(e) && (isOriginal(e) || coverUrlFor(e)));
+    !wrongMaterialReason(e) && isOriginal(e));
   const plan = targets.map((e) => {
     const hasImage = Boolean(e.material_image_url || e.material_image_preset_name || e.cover_image_url);
     const url = coverUrlFor(e);
@@ -1592,7 +1593,9 @@ async function apiUploadImage(path, { token, imageUrl }) {
   }
   const buf = await imgRes.arrayBuffer();
   const form = new FormData();
-  form.append('image', new Blob([buf], { type: 'image/jpeg' }), 'cover.jpg');
+  const ct = imgRes.headers.get('content-type')?.split(';')[0] || 'image/jpeg';
+  const ext = ct === 'image/png' ? 'png' : 'jpg';
+  form.append('image', new Blob([buf], { type: ct }), `cover.${ext}`);
   const headers = baseHeaders(token);
   delete headers['Content-Type']; // multipart の boundary は fetch が付ける
   const res = await fetch(`${API_BASE}/${path}`, { method: 'POST', headers, body: form });
@@ -1632,7 +1635,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
   // 実行コード特定用バナー（ログで版を確認できるように）
-  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials+studying+cover+isbn+unshelf+routefix20261219+wrongfix20261219+shinzui20261219+courses20261219 / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
+  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials+studying+cover+isbn+unshelf+routefix20261219+wrongfix20261219+shinzui20261219+courses20261219+coverfix20261219 / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
   let json, token = null, username = null;
   if (fixturePath) {
     json = JSON.parse(await readFile(fixturePath, 'utf8'));
