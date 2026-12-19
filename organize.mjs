@@ -67,8 +67,8 @@
 //   node organize.mjs --apply             # 実行（既定: 最大20件、間隔1.5秒）
 //   node organize.mjs --apply --limit 1 --only "LEAP"   # 1件だけテスト移動
 //   node organize.mjs --apply --limit 95 --interval 2000
-//   教材追加（追加リスト39件: 既存13件＋教材ISBN表紙Excel統合の新規26件 -> 受験）
-//   も同じ dry-run/apply で回る。難関英作ハイは2026-12-19正式名称確認済みで追加対象。
+//   教材追加（追加リスト42件: 既存13件＋教材ISBN表紙Excel統合の新規26件
+//   ＋難関英作ハイ＋英記述＋PASSLABO古文常識動画 -> 受験）も同じ dry-run/apply で回る。
 //     dry-run: 検索だけ行い追加計画を表示（書き込みなし）
 //     apply  : 移動の後に追加を実行（--limit は移動+切り替え+追加の合計上限）
 //   スタンバイ（status=open）全部の学習中（in_progress）切り替えも同じ
@@ -212,7 +212,8 @@ const ROUTE_CHECK_20261218 = [
     "解釈音読"
    ]
   ],
-  "activity": true
+  "activity": true,
+  "linkedMaterial": "関正生の英文解釈ポラリス1 標準編"
  },
  {
   "subject": "英語",
@@ -294,13 +295,17 @@ const ROUTE_CHECK_20261218 = [
  },
  {
   "subject": "英語",
-  "name": "記述式演習",
+  "name": "大学入試 英語長文プラス 記述式トレーニング問題集",
   "keys": [
    [
-    "記述式演習"
+    "記述式トレーニング"
+   ],
+   [
+    "英語長文プラス",
+    "記述式"
    ]
   ],
-  "activity": true
+  "activity": false
  },
  {
   "subject": "英語",
@@ -473,7 +478,8 @@ const ROUTE_CHECK_20261218 = [
     "助動詞"
    ]
   ],
-  "activity": true
+  "activity": true,
+  "linkedMaterial": "古文レベル別問題集1 文法編"
  },
  {
   "subject": "国語",
@@ -516,7 +522,8 @@ const ROUTE_CHECK_20261218 = [
     "古文常識"
    ]
   ],
-  "activity": true
+  "activity": true,
+  "linkedMaterial": "PASSLABO 古文常識動画"
  },
  {
   "subject": "国語",
@@ -923,7 +930,7 @@ function routeCheck(entries) {
     console.log(`  [${r.subject}] ${r.name}（${reason}）候補: ${candidates.join(' / ')}`);
   }
   console.log('--- 活動名（本棚に無くてよい） ---');
-  for (const r of activity) console.log(`  [${r.subject}] ${r.name}`);
+  for (const r of activity) console.log(`  [${r.subject}] ${r.name}${r.linkedMaterial ? ` -> 教材: ${r.linkedMaterial}` : ''}`);
 }
 
 
@@ -999,7 +1006,27 @@ const ADD_ROUTE_MATERIALS = [
   // 実書名は「大学入試 最難関大への英作文 ハイパートレーニング 新装版」
   // （桐原書店、大矢復、ISBN 9784342207792、NDL/版元目録で確認）。
   { subject:"英語", name:"大学入試 最難関大への英作文 ハイパートレーニング 新装版", isbn:"9784342207792", keyword:"最難関大への英作文 ハイパートレーニング", required:["最難関大", "英作文ハイパートレーニング"], forbidden:["和文英訳編", "自由英作文編"], aliases:["難関大選抜 英作文ハイパートレーニング"], coverUrl:"https://tshop.r10s.jp/book/cabinet/7792/9784342207792.jpg" },
+  // 英記述: Notion教材欄は「記述式演習」だったが実書名は
+  // 「大学入試 英語長文プラス 記述式トレーニング問題集」
+  // （旺文社・宮下卓也、ISBN 9784010349700、旺文社公式で確認）。
+  // Notion教材欄も正式名称に修正済み（2026-12-19）。
+  { subject:"英語", name:"大学入試 英語長文プラス 記述式トレーニング問題集", isbn:"9784010349700", keyword:"英語長文プラス 記述式トレーニング問題集", required:["記述式トレーニング"], forbidden:["速読トレーニング", "頻出テーマ"], aliases:["記述式演習", "英記述"], coverUrl:"https://tshop.r10s.jp/book/cabinet/9700/9784010349700_1_62.jpg" },
+  // PASSLABO古文常識動画（YouTube、2026-12-19 本人「教材は必要じゃない？パスラボだよね」）。
+  // 書籍ではないため forceOriginal でオリジナル教材として作成、受験・学習中。
+  // 活動名「古文常識動画」の記録はこの教材の material_code に紐付ける。
+  { subject:"国語", name:"PASSLABO 古文常識動画", forceOriginal:true, keyword:"PASSLABO 古文常識", required:["passlabo"], forbidden:[], aliases:["古文常識動画"] },
 ];
+
+// 活動名 -> 紐付け教材（2026-12-19 本人確認）。記録投稿・Studyplusコード入力では
+// 活動名自体の教材を作らず、紐付け先教材の material_code を使う。
+// 解釈音読 -> 関正生の英文解釈ポラリス1 標準編（本棚既存）
+// 助動詞 -> 古文レベル別問題集1 文法編（本棚既存）
+// 古文常識動画 -> PASSLABO 古文常識動画（YouTube。オリジナル教材として追加対象）
+const ACTIVITY_MATERIAL_LINKS = {
+  "解釈音読": "関正生の英文解釈ポラリス1 標準編",
+  "助動詞": "古文レベル別問題集1 文法編",
+  "古文常識動画": "PASSLABO 古文常識動画",
+};
 
 // 追加対象から外す教材（計画表示で明示する）
 const EXCLUDED_ADD_MATERIALS = [];
@@ -1719,7 +1746,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
   // 実行コード特定用バナー（ログで版を確認できるように）
-  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials+studying+cover+isbn+unshelf+routefix20261219+wrongfix20261219+shinzui20261219+courses20261219+coverfix20261219+isbn33-20261219+nankan20261219 / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
+  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials+studying+cover+isbn+unshelf+routefix20261219+wrongfix20261219+shinzui20261219+courses20261219+coverfix20261219+isbn33-20261219+nankan20261219+eikijutsu20261219+passlabo20261219 / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
   let json, token = null, username = null;
   if (fixturePath) {
     json = JSON.parse(await readFile(fixturePath, 'utf8'));
