@@ -68,7 +68,7 @@
 //   node organize.mjs --apply --limit 1 --only "LEAP"   # 1件だけテスト移動
 //   node organize.mjs --apply --limit 95 --interval 2000
 //   教材追加（追加リスト39件: 既存13件＋教材ISBN表紙Excel統合の新規26件 -> 受験）
-//   も同じ dry-run/apply で回る。難関英作ハイ（候補・要確認）は対象外。
+//   も同じ dry-run/apply で回る。難関英作ハイは2026-12-19正式名称確認済みで追加対象。
 //     dry-run: 検索だけ行い追加計画を表示（書き込みなし）
 //     apply  : 移動の後に追加を実行（--limit は移動+切り替え+追加の合計上限）
 //   スタンバイ（status=open）全部の学習中（in_progress）切り替えも同じ
@@ -967,8 +967,7 @@ const ADD_ROUTE_MATERIALS = [
   // 出典: 教材ISBN表紙_20261219.xlsx（正式名称・ISBN・表紙URL）。
   // 33件中、既存リストと重複する6件（面白いL/基礎英作文/文法ポラ2/
   // 英作ハイ和文/黒ポラ1/日本史標問）は上の既存項目のまま（表紙URLだけ補完）。
-  // 難関英作ハイ（候補・要確認）は追加対象に入れない（下の EXCLUDED 参照）。
-  // 残り26件を正式名称でここに追加。ISBN検索で既存教材、見つからなければ
+  // 残り27件を正式名称でここに追加（難関英作ハイ含む）。ISBN検索で既存教材、見つからなければ
   // オリジナル作成＋表紙設定（coverUrl）。フォルダーは受験・学習中。
   { subject:"英語", name:"大学入試 ぐんぐん読める英語長文〔STANDARD〕", isbn:"9784325248026", keyword:"ぐんぐん読める英語長文 STANDARD", requiredSets:[["ぐんぐん読める", "standard"], ["ぐんぐん読める", "スタンダード"]], forbidden:["basic", "advanced", "ぐんぐん伸びる"], coverUrl:"https://tshop.r10s.jp/book/cabinet/8026/9784325248026_1_2.jpg" },
   { subject:"英語", name:"大学入試 ぐんぐん読める英語長文〔ADVANCED〕", isbn:"9784325248033", keyword:"ぐんぐん読める英語長文 ADVANCED", requiredSets:[["ぐんぐん読める", "advanced"], ["ぐんぐん読める", "アドバンスト"]], forbidden:["basic", "standard", "ぐんぐん伸びる"], coverUrl:"https://tshop.r10s.jp/book/cabinet/8033/9784325248033_1_3.jpg" },
@@ -996,13 +995,14 @@ const ADD_ROUTE_MATERIALS = [
   { subject:"副教科", name:"きめる！共通テスト 物理基礎 改訂版", isbn:"9784053058133", keyword:"きめる 共通テスト 物理基礎", required:["きめる", "物理基礎"], forbidden:["化学基礎"], coverUrl:"https://tshop.r10s.jp/book/cabinet/8133/9784053058133_1_5.jpg" },
   { subject:"副教科", name:"短期攻略 大学入学共通テスト 化学基礎〈改訂版〉", isbn:"9784796123976", keyword:"短期攻略 共通テスト 化学基礎", required:["短期攻略", "化学基礎"], forbidden:["物理基礎"], coverUrl:"https://image.yodobashi.com/product/100/000/009/003/988/419/100000009003988419_10204.jpg" },
   { subject:"副教科", name:"短期攻略 大学入学共通テスト 物理基礎", isbn:"9784796123426", keyword:"短期攻略 共通テスト 物理基礎", required:["短期攻略", "物理基礎"], forbidden:["化学基礎"], coverUrl:"https://tshop.r10s.jp/book/cabinet/3426/9784796123426.jpg" },
+  // 難関英作ハイ: Notion教材欄「難関大選抜 英作文ハイパートレーニング」。
+  // 実書名は「大学入試 最難関大への英作文 ハイパートレーニング 新装版」
+  // （桐原書店、大矢復、ISBN 9784342207792、NDL/版元目録で確認）。
+  { subject:"英語", name:"大学入試 最難関大への英作文 ハイパートレーニング 新装版", isbn:"9784342207792", keyword:"最難関大への英作文 ハイパートレーニング", required:["最難関大", "英作文ハイパートレーニング"], forbidden:["和文英訳編", "自由英作文編"], aliases:["難関大選抜 英作文ハイパートレーニング"], coverUrl:"https://tshop.r10s.jp/book/cabinet/7792/9784342207792.jpg" },
 ];
 
 // 追加対象から外す教材（計画表示で明示する）
-const EXCLUDED_ADD_MATERIALS = [
-  { subject:'英語', name:'難関大選抜 英作文ハイパートレーニング', isbn:'9784342207792',
-    reason:'候補・要確認（Excel備考: 書籍未確認）のため追加しない' },
-];
+const EXCLUDED_ADD_MATERIALS = [];
 
 // 判別トークン照合。required（全て含む）か requiredSets（いずれか1組を全て含む）。
 function matchesRequired(item, norm) {
@@ -1719,7 +1719,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
   // 実行コード特定用バナー（ログで版を確認できるように）
-  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials+studying+cover+isbn+unshelf+routefix20261219+wrongfix20261219+shinzui20261219+courses20261219+coverfix20261219+isbn33-20261219 / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
+  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials+studying+cover+isbn+unshelf+routefix20261219+wrongfix20261219+shinzui20261219+courses20261219+coverfix20261219+isbn33-20261219+nankan20261219 / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
   let json, token = null, username = null;
   if (fixturePath) {
     json = JSON.parse(await readFile(fixturePath, 'utf8'));
