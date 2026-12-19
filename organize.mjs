@@ -1010,7 +1010,11 @@ const ADD_ROUTE_MATERIALS = [
   // 「大学入試 英語長文プラス 記述式トレーニング問題集」
   // （旺文社・宮下卓也、ISBN 9784010349700、旺文社公式で確認）。
   // Notion教材欄も正式名称に修正済み（2026-12-19）。
-  { subject:"英語", name:"大学入試 英語長文プラス 記述式トレーニング問題集", isbn:"9784010349700", keyword:"英語長文プラス 記述式トレーニング問題集", required:["記述式トレーニング"], forbidden:["速読トレーニング", "頻出テーマ"], aliases:["記述式演習", "英記述"], coverUrl:"https://tshop.r10s.jp/book/cabinet/9700/9784010349700_1_62.jpg" },
+  // 2026-12-19 誤追加: ISBN検索の候補1件「大学入試 英語記述問題の
+  // 最難関レベルを攻略する！」を無条件採用してしまったため、
+  // 判別トークンを強め（英語長文プラス＋記述式トレーニング）、
+  // 誤教材名を forbidden に明示。誤教材は WRONG_MATERIALS で削除対象。
+  { subject:"英語", name:"大学入試 英語長文プラス 記述式トレーニング問題集", isbn:"9784010349700", keyword:"英語長文プラス 記述式トレーニング問題集", requiredSets:[["英語長文プラス", "記述式トレーニング"], ["記述式トレーニング問題集"]], forbidden:["速読トレーニング", "頻出テーマ", "英語記述問題", "最難関レベルを攻略"], aliases:["記述式演習", "英記述"], coverUrl:"https://tshop.r10s.jp/book/cabinet/9700/9784010349700_1_62.jpg" },
   // PASSLABO古文常識動画（YouTube、2026-12-19 本人「教材は必要じゃない？パスラボだよね」）。
   // 書籍ではないため forceOriginal でオリジナル教材として作成、受験・学習中。
   // 活動名「古文常識動画」の記録はこの教材の material_code に紐付ける。
@@ -1056,11 +1060,15 @@ function alreadyOnShelf(item, entries) {
 }
 
 function judgeCandidates(item, candidates, shelfCodes, { isbnSearch = false } = {}) {
-  // ISBN検索で候補が1件だけなら、書名表記が判別トークンとずれていても
-  // その教材とみなす（ISBNは一意。除外トークンに当たる場合だけ除く）。
+  // ISBN検索で候補が1件だけでも、判別トークンが1つも当たらなければ
+  // 採用しない（2026-12-19 英記述でISBN検索が別教材1件だけを返し、
+  // 無条件採用して誤追加したため。ISBN検索は曖昧一致で別教材を返す）。
+  // 除外トークンに当たる場合も除く。採用しなければ通常判定へ落ち、
+  // 候補0件扱いになって書名検索フォールバック／オリジナル作成に回る。
   if (isbnSearch && candidates.length === 1) {
     const n = normTitle(candidates[0].material_title);
-    if (!item.forbidden.some((k) => n.includes(normTitle(k)))) {
+    if (!item.forbidden.some((k) => n.includes(normTitle(k))) &&
+        requiredHitCount(item, n) > 0) {
       return shelfCodes.has(candidates[0].material_code)
         ? { kind: 'already', candidates }
         : { kind: 'common', candidate: candidates[0] };
@@ -1323,6 +1331,9 @@ const WRONG_MATERIALS = [
   { label:'世界史標準問題精講（ルート外）', tokenSets:[['世界史','標準問題精講']] },
   { label:'倫理、政治・経済標準問題精講（ルート外）', tokenSets:[['倫理','政治','経済','標準問題精講'],['倫理政経','標準問題精講']] },
   { label:'情報I 標準問題精講（ルート外）', tokenSets:[['情報i','標準問題精講'],['情報','標準問題精講']] },
+  // 英記述の誤追加（2026-12-19 apply #25）。正しい教材は
+  // 「大学入試 英語長文プラス 記述式トレーニング問題集」で別物。
+  { label:'大学入試 英語記述問題の最難関レベルを攻略する！（英記述の誤追加）', tokenSets:[['英語記述問題','最難関レベルを攻略']], forbidden:['記述式トレーニング','英語長文プラス'] },
 ];
 
 function wrongMaterialReason(entry) {
@@ -1746,7 +1757,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
   // 実行コード特定用バナー（ログで版を確認できるように）
-  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials+studying+cover+isbn+unshelf+routefix20261219+wrongfix20261219+shinzui20261219+courses20261219+coverfix20261219+isbn33-20261219+nankan20261219+eikijutsu20261219+passlabo20261219 / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
+  console.log(`organize.mjs version: restructure-20261218d+routecheck+addmaterials+studying+cover+isbn+unshelf+routefix20261219+wrongfix20261219+shinzui20261219+courses20261219+coverfix20261219+isbn33-20261219+nankan20261219+eikijutsu20261219+passlabo20261219+eikijutsufix20261219 / FOLDERS=${FOLDERS.join(',')} / RENAMES=${RENAMES.map(([a, b]) => `${a}->${b}`).join(', ')}`);
   let json, token = null, username = null;
   if (fixturePath) {
     json = JSON.parse(await readFile(fixturePath, 'utf8'));
